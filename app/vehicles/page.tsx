@@ -3,6 +3,11 @@ import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { VehicleList } from "@/components/vehicle-list";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  loadDueCounts,
+  VEHICLE_COLUMNS,
+  VEHICLE_ITEM_COLUMNS,
+} from "@/lib/due-counts";
 import { todayInSeoul } from "@/lib/replacement";
 import { groupRecords, RECORD_COLUMNS } from "@/lib/replacement-history";
 import { createClient } from "@/lib/supabase/server";
@@ -15,37 +20,43 @@ export default async function VehiclesPage() {
   const userId = data?.claims.sub;
   if (!userId) redirect("/auth/login");
 
-  const [{ data: profile }, vehiclesResult, itemsResult, recordsResult] = await Promise.all([
+  const today = todayInSeoul();
+
+  const [
+    { data: profile },
+    vehiclesResult,
+    itemsResult,
+    recordsResult,
+    dueCounts,
+  ] = await Promise.all([
     supabase
       .from("profiles")
       .select("display_name")
       .eq("id", userId)
       .maybeSingle(),
-    supabase
-      .from("vehicles")
-      .select("id, name, mileage, mileage_updated_by_name, mileage_updated_at")
-      .order("created_at"),
-    supabase
-      .from("vehicle_items")
-      .select(
-        "id, vehicle_id, name, status, last_changed_by_name, last_changed_at, cycle_km, cycle_value, cycle_unit, last_replaced_on, last_replaced_km"
-      ),
+    supabase.from("vehicles").select(VEHICLE_COLUMNS).order("created_at"),
+    supabase.from("vehicle_items").select(VEHICLE_ITEM_COLUMNS),
     supabase
       .from("replacement_records")
       .select(RECORD_COLUMNS)
       .not("vehicle_item_id", "is", null),
+    loadDueCounts(supabase, today),
   ]);
 
-  const failed = vehiclesResult.error || itemsResult.error || recordsResult.error;
+  const failed =
+    vehiclesResult.error || itemsResult.error || recordsResult.error;
   const items = itemsResult.data ?? [];
   const records = groupRecords(recordsResult.data ?? []);
-  const vehicles = (vehiclesResult.data ?? []).map((row) => toVehicle(row, items, records));
+  const vehicles = (vehiclesResult.data ?? []).map((row) =>
+    toVehicle(row, items, records),
+  );
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-8">
       <AppHeader
         section="차량"
         displayName={profile?.display_name || "이름 없음"}
+        dueCounts={dueCounts}
       />
 
       {failed ? (
@@ -54,7 +65,7 @@ export default async function VehiclesPage() {
           <AlertDescription>잠시 뒤 화면을 새로 고쳐 주세요.</AlertDescription>
         </Alert>
       ) : (
-        <VehicleList vehicles={vehicles} today={todayInSeoul()} />
+        <VehicleList vehicles={vehicles} today={today} />
       )}
     </main>
   );

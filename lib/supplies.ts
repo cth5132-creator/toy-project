@@ -73,3 +73,8 @@ export function toSupply(
     records,
   };
 }
+
+// 교체 임박 또는 교체 시기 지남 표시가 붙은 항목 수. 상태와 상관없이 센다.
+export function countDueSupplies(supplies: Supply[], today: string): number {
+  return supplies.filter((supply) => dueState(supplyNextDue(supply), today) !== null).length;
+}

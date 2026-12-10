@@ -17,6 +17,7 @@ import {
 } from "@/app/vehicle-actions";
 import {
   BADGE_VARIANT,
+  DUE_BORDER,
   DeleteButton,
   formatDay,
   formatter,
@@ -34,6 +35,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { cn } from "cn";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -585,7 +588,13 @@ function VehicleItemRow({
     !due.km && !due.date && (due.kmMissing || due.dateMissing);
 
   return (
-    <li className="flex flex-col gap-3 rounded-xl border p-3">
+    <li
+      data-due={due.overall ?? undefined}
+      className={cn(
+        "flex flex-col gap-3 rounded-xl border p-3",
+        due.overall && DUE_BORDER[due.overall],
+      )}
+    >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
           <span className="font-medium break-words">{item.name}</span>

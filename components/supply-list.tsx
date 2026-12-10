@@ -43,6 +43,7 @@ import {
   UNIT_LABEL,
   type CycleInput,
   type CycleUnit,
+  type DueState,
 } from "@/lib/replacement";
 import {
   STATUS_LABEL,
@@ -70,6 +71,18 @@ export const BADGE_VARIANT: Record<
   order_needed: "destructive",
   ordered: "default",
   sufficient: "secondary",
+};
+
+// 교체가 다가온 항목의 카드 강조. 지남이 임박보다 강하다. 색은 semantic token만 쓰고,
+// 색에만 기대지 않도록 기존 "교체 임박"·"교체 시기 지남" 배지 글자가 함께 있다.
+export const DUE_CARD: Record<DueState, string> = {
+  soon: "ring-2 ring-primary bg-primary/10",
+  overdue: "ring-2 ring-destructive/70 bg-destructive/5",
+};
+
+export const DUE_BORDER: Record<DueState, string> = {
+  soon: "border-primary bg-primary/10",
+  overdue: "border-destructive/70 bg-destructive/5",
 };
 
 export const formatter = new Intl.DateTimeFormat("ko-KR", {
@@ -322,7 +335,11 @@ function SupplyItem({
 
   return (
     <li>
-      <Card size="sm">
+      <Card
+        size="sm"
+        data-due={due ?? undefined}
+        className={due ? DUE_CARD[due] : undefined}
+      >
         <CardContent className="flex flex-col gap-3">
           {editing ? (
             <form

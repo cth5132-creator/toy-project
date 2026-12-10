@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
     data: [] as unknown[] | null,
     error: null as { message: string } | null,
   },
+  vehiclesResult: { data: [] as unknown[], error: null },
+  vehicleItemsResult: { data: [] as unknown[], error: null },
 }));
 
 vi.mock("next/navigation", () => ({
@@ -57,6 +59,12 @@ vi.mock("@/lib/supabase/server", () => ({
         if (table === "replacement_records") {
           return { not: async () => state.recordsResult };
         }
+        if (table === "vehicles") {
+          return { order: async () => state.vehiclesResult };
+        }
+        if (table === "vehicle_items") {
+          return Promise.resolve(state.vehicleItemsResult);
+        }
         return Promise.resolve(state.suppliesResult);
       },
     }),
@@ -65,6 +73,8 @@ vi.mock("@/lib/supabase/server", () => ({
 
 beforeEach(() => {
   state.recordsResult = { data: [], error: null };
+  state.vehiclesResult = { data: [], error: null };
+  state.vehicleItemsResult = { data: [], error: null };
 });
 
 test("항목이 없으면 빈 상태 안내를 보여준다", async () => {
@@ -288,4 +298,105 @@ test("집 항목 수정에는 마지막 교체일 입력란이 없고, 추가에
   const date = screen.getByLabelText(/마지막 교체일/);
   expect(date).toHaveValue("2026-12-10");
   expect(date).not.toBeRequired();
+});
+
+test("집 탭을 보고 있어도 차량 탭의 다가온 항목 수가 보인다 (due-signal-display 인수 기준 1)", async () => {
+  state.suppliesResult = { data: [], error: null };
+  state.vehiclesResult = {
+    data: [
+      {
+        id: "v1",
+        name: "아반떼",
+        mileage: 35_000,
+        mileage_updated_by_name: "채은",
+        mileage_updated_at: "2026-12-10T01:00:00Z",
+      },
+    ],
+    error: null,
+  };
+  state.vehicleItemsResult = {
+    data: [
+      {
+        id: "i1",
+        vehicle_id: "v1",
+        name: "엔진오일",
+        status: "ordered",
+        last_changed_by_name: "민수",
+        last_changed_at: "2026-12-10T02:00:00Z",
+        cycle_km: 10_000,
+        cycle_value: null,
+        cycle_unit: null,
+        last_replaced_on: null,
+        last_replaced_km: 20_000,
+      },
+    ],
+    error: null,
+  };
+  render(await Home());
+
+  expect(screen.getByRole("tab", { name: /차량.*교체가 다가온 항목 1건/ })).toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: "집" })).toBeInTheDocument();
+});
+
+test("집 항목이 다가오면 집 탭에 수가 붙는다 (due-signal-display 인수 기준 1)", async () => {
+  state.suppliesResult = {
+    data: [
+      {
+        id: "1",
+        name: "칫솔",
+        status: "sufficient",
+        last_changed_by_name: "민수",
+        last_changed_at: "2026-12-01T01:00:00Z",
+        cycle_value: 1,
+        cycle_unit: "month",
+        last_replaced_on: "2026-11-01",
+      },
+    ],
+    error: null,
+  };
+  render(await Home());
+
+  expect(screen.getByRole("tab", { name: /집.*교체가 다가온 항목 1건/ })).toBeInTheDocument();
+});
+
+test("다가온 집 항목의 카드만 강조하고 지남이 임박과 다르다 (due-signal-display 인수 기준 4, 5, 6)", async () => {
+  const row = (id: string, name: string, lastReplacedOn: string | null, cycle = 1) => ({
+    id,
+    name,
+    status: "sufficient",
+    last_changed_by_name: "민수",
+    last_changed_at: "2026-12-01T01:00:00Z",
+    cycle_value: lastReplacedOn ? cycle : null,
+    cycle_unit: lastReplacedOn ? "month" : null,
+    last_replaced_on: lastReplacedOn,
+  });
+  state.suppliesResult = {
+    data: [
+      row("1", "칫솔", "2026-11-01"), // 12/01 지남
+      row("2", "필터", "2026-11-15"), // 12/15 임박
+      row("3", "수건", "2026-12-01"), // 1/01 여유
+      row("4", "치약", null),
+    ],
+    error: null,
+  };
+  render(await Home());
+
+  const dueOf = (name: string) =>
+    screen
+      .getAllByRole("listitem")
+      .find((li) => li.textContent?.startsWith(name))
+      ?.querySelector("[data-slot=card]")
+      ?.getAttribute("data-due") ?? null;
+
+  expect(dueOf("칫솔")).toBe("overdue");
+  expect(dueOf("필터")).toBe("soon");
+  expect(dueOf("수건")).toBeNull();
+  expect(dueOf("치약")).toBeNull();
+  // 강조는 표시일 뿐이라 정렬은 그대로다: 지남, 임박이 위, 나머지는 마지막 변경 순.
+  expect(screen.getAllByRole("listitem").map((li) => li.textContent?.slice(0, 2))).toEqual([
+    "칫솔",
+    "필터",
+    "수건",
+    "치약",
+  ]);
 });

@@ -1,12 +1,14 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  countDueVehicleItems,
   sortVehicleItems,
   validateItemInput,
   validateMileage,
   validateVehicleInput,
   vehicleItemDue,
   type ItemInput,
+  type Vehicle,
   type VehicleItem,
 } from "@/lib/vehicles";
 
@@ -350,5 +352,60 @@ describe("validateItemInput: 항목 입력 (인수 기준 7)", () => {
   test("오늘 날짜의 마지막 교체일은 받는다", () => {
     const result = validateItemInput({ ...base, lastReplacedOn: TODAY }, TODAY);
     expect(result.ok).toBe(true);
+  });
+});
+
+describe("countDueVehicleItems: 다가온 항목 수 (due-signal-display 인수 기준 2, 3)", () => {
+  const vehicle = (mileage: number, items: VehicleItem[]): Vehicle => ({
+    id: "v",
+    name: "아반떼",
+    mileage,
+    mileageUpdatedByName: "민수",
+    mileageUpdatedAt: "2026-12-01T00:00:00Z",
+    items,
+  });
+
+  test("주행거리 기준 임박·지남을 센다 (남은 1,000km 이하)", () => {
+    const items = [
+      item({ id: "a", cycleKm: 10_000, lastReplacedKm: 26_000 }), // 36,000, 남은 1,000 → 임박
+      item({ id: "b", cycleKm: 10_000, lastReplacedKm: 20_000 }), // 30,000, 지남
+      item({ id: "c", cycleKm: 10_000, lastReplacedKm: 26_500 }), // 36,500, 남은 1,500 → 아님
+    ];
+    expect(countDueVehicleItems([vehicle(35_000, items)], TODAY)).toBe(2);
+  });
+
+  test("날짜 기준 임박·지남도 세고, 두 기준에 걸려도 한 건으로 센다", () => {
+    const items = [
+      item({
+        id: "a",
+        cycleKm: 10_000,
+        lastReplacedKm: 20_000,
+        cycleValue: 1,
+        cycleUnit: "month",
+        lastReplacedOn: "2026-10-01",
+      }),
+      item({ id: "b", cycleValue: 1, cycleUnit: "month", lastReplacedOn: "2026-11-15" }), // 12/15 임박
+    ];
+    expect(countDueVehicleItems([vehicle(35_000, items)], TODAY)).toBe(2);
+  });
+
+  test("교체 기록이 없거나 주기가 없는 항목은 세지 않는다", () => {
+    const items = [
+      item({ id: "a", cycleKm: 10_000, cycleValue: 12, cycleUnit: "month" }),
+      item({ id: "b" }),
+    ];
+    expect(countDueVehicleItems([vehicle(35_000, items)], TODAY)).toBe(0);
+  });
+
+  test("상태와 상관없이 세고, 차량마다 자기 현재 주행거리로 판단한다", () => {
+    const due = item({ id: "a", status: "ordered", cycleKm: 10_000, lastReplacedKm: 20_000 });
+    const far = item({ id: "b", cycleKm: 10_000, lastReplacedKm: 20_000 });
+    expect(
+      countDueVehicleItems([vehicle(35_000, [due]), vehicle(21_000, [far])], TODAY)
+    ).toBe(1);
+  });
+
+  test("차량이 없으면 0이다", () => {
+    expect(countDueVehicleItems([], TODAY)).toBe(0);
   });
 });
