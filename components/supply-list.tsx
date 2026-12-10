@@ -138,62 +138,84 @@ export function SupplyList({
   );
 }
 
+// 교체 주기가 필요한 항목만 체크해서 입력한다. 체크하지 않으면 주기 없는 항목이다.
 function CycleFields({
   idPrefix,
+  enabled,
+  onEnabledChange,
   value,
   today,
   onChange,
 }: {
   idPrefix: string;
+  enabled: boolean;
+  onEnabledChange: (next: boolean) => void;
   value: CycleInput;
   today: string;
   onChange: (next: CycleInput) => void;
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="grid gap-1">
-          <Label htmlFor={`${idPrefix}-cycle`}>교체 주기 (선택)</Label>
-          <div className="flex gap-2">
-            <Input
-              id={`${idPrefix}-cycle`}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={999}
-              placeholder="예: 3"
-              className="w-24"
-              value={value.value}
-              onChange={(e) => onChange({ ...value, value: e.target.value })}
-            />
-            <NativeSelect
-              aria-label="교체 주기 단위"
-              value={value.unit}
-              onChange={(e) => onChange({ ...value, unit: e.target.value })}
-            >
-              {(Object.keys(UNIT_LABEL) as CycleUnit[]).map((unit) => (
-                <NativeSelectOption key={unit} value={unit}>
-                  {UNIT_LABEL[unit]}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+      <div className="flex items-center gap-2">
+        <input
+          id={`${idPrefix}-enabled`}
+          type="checkbox"
+          className="size-4 accent-primary"
+          checked={enabled}
+          onChange={(e) => onEnabledChange(e.target.checked)}
+        />
+        <Label htmlFor={`${idPrefix}-enabled`}>정기적으로 교체하는 항목</Label>
+      </div>
+      {enabled && (
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="grid gap-1">
+            <Label htmlFor={`${idPrefix}-cycle`}>교체 주기</Label>
+            <div className="flex gap-2">
+              <Input
+                id={`${idPrefix}-cycle`}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={999}
+                required
+                placeholder="예: 3"
+                className="w-24"
+                value={value.value}
+                onChange={(e) => onChange({ ...value, value: e.target.value })}
+              />
+              <NativeSelect
+                aria-label="교체 주기 단위"
+                value={value.unit}
+                onChange={(e) => onChange({ ...value, unit: e.target.value })}
+              >
+                {(Object.keys(UNIT_LABEL) as CycleUnit[]).map((unit) => (
+                  <NativeSelectOption key={unit} value={unit}>
+                    {UNIT_LABEL[unit]}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
           </div>
-        </div>
-        {value.value.trim() !== "" && (
           <div className="grid gap-1">
             <Label htmlFor={`${idPrefix}-date`}>마지막 교체일</Label>
             <Input
               id={`${idPrefix}-date`}
               type="date"
               max={today}
+              required
               value={value.date}
               onChange={(e) => onChange({ ...value, date: e.target.value })}
             />
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
+}
+
+// 체크를 끈 항목은 주기를 비운 것으로 보낸다.
+function cycleToSend(enabled: boolean, cycle: CycleInput): CycleInput {
+  return enabled ? cycle : { ...cycle, value: "" };
 }
 
 function AddForm({
@@ -206,6 +228,7 @@ function AddForm({
   run: Run;
 }) {
   const [name, setName] = useState("");
+  const [cycleEnabled, setCycleEnabled] = useState(false);
   const [cycle, setCycle] = useState<CycleInput>(EMPTY_CYCLE(today));
 
   return (
@@ -215,9 +238,10 @@ function AddForm({
         e.preventDefault();
         if (!name.trim()) return;
         run(
-          () => addSupply(name, cycle),
+          () => addSupply(name, cycleToSend(cycleEnabled, cycle)),
           () => {
             setName("");
+            setCycleEnabled(false);
             setCycle(EMPTY_CYCLE(today));
           }
         );
@@ -236,7 +260,14 @@ function AddForm({
           추가
         </Button>
       </div>
-      <CycleFields idPrefix="add" value={cycle} today={today} onChange={setCycle} />
+      <CycleFields
+        idPrefix="add"
+        enabled={cycleEnabled}
+        onEnabledChange={setCycleEnabled}
+        value={cycle}
+        today={today}
+        onChange={setCycle}
+      />
     </form>
   );
 }
@@ -254,6 +285,7 @@ function SupplyItem({
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(supply.name);
+  const [cycleEnabled, setCycleEnabled] = useState(false);
   const [cycleDraft, setCycleDraft] = useState<CycleInput>(EMPTY_CYCLE(today));
 
   const nextDue = supplyNextDue(supply);
@@ -261,6 +293,7 @@ function SupplyItem({
 
   const startEditing = () => {
     setDraft(supply.name);
+    setCycleEnabled(supply.cycleValue !== null);
     setCycleDraft({
       value: supply.cycleValue === null ? "" : String(supply.cycleValue),
       unit: supply.cycleUnit ?? "month",
@@ -279,7 +312,12 @@ function SupplyItem({
               onSubmit={(e) => {
                 e.preventDefault();
                 run(
-                  () => updateSupply(supply.id, draft, cycleDraft),
+                  () =>
+                    updateSupply(
+                      supply.id,
+                      draft,
+                      cycleToSend(cycleEnabled, cycleDraft)
+                    ),
                   () => setEditing(false)
                 );
               }}
@@ -293,6 +331,8 @@ function SupplyItem({
               />
               <CycleFields
                 idPrefix={`edit-${supply.id}`}
+                enabled={cycleEnabled}
+                onEnabledChange={setCycleEnabled}
                 value={cycleDraft}
                 today={today}
                 onChange={setCycleDraft}
