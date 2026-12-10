@@ -7,6 +7,7 @@ Sources:
 - [shared-list-auth](../../decisions/shared-list-auth.md): 두 사람이 하나의 목록을 공유하는 구조.
 - [ui-composition](../../decisions/ui-composition.md): shadcn 구성과 상태별 화면 설계 원칙.
 - [home-supplies-shared-status/spec.md](../home-supplies-shared-status/spec.md): 이미 구현된 목록과 상태 전환. 이 spec은 그 위에 얹는다.
+- [replacement-history/spec.md](../replacement-history/spec.md): 마지막 교체일을 교체 이력의 가장 최근 기록으로 정하게 바꾼다. 이 spec의 인수 기준 2·9·12 중 마지막 교체일 입력과 필수 규칙은 그 spec이 대체한다.
 
 ## 해결하려는 일
 
