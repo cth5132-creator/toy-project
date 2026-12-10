@@ -6,5 +6,6 @@
 - [status-transitions](status-transitions.md) — Read when changing how a supply item's status changes or whether anything changes it automatically.
 - [vehicle-due-criteria](vehicle-due-criteria.md) — Read when changing how vehicle items decide replacement timing (mileage and date), how mileage is recorded, or how a vehicle's default items start.
 - [replacement-history](replacement-history.md) — Read when changing how an item's last replacement date or mileage is stored or derived, or how replacement records are added or removed.
+- [in-app-due-signal](in-app-due-signal.md) — Read when changing how an approaching replacement is signaled to the user, or when considering notifications outside the app.
 - [shared-list-auth](shared-list-auth.md) — Read when changing login, user identity, who can see the shared list, or Supabase auth setup.
 - [dependency-versions](dependency-versions.md) — Read when upgrading dependencies, pinning versions, or wondering why TypeScript stays on 6.x.
