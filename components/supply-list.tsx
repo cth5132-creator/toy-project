@@ -6,8 +6,9 @@ import { useState, useTransition } from "react";
 import {
   addSupply,
   deleteSupply,
-  renameSupply,
+  replaceSupply,
   setSupplyStatus,
+  updateSupply,
   type ActionResult,
 } from "@/app/actions";
 import {
@@ -31,12 +32,28 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
-import { STATUS_LABEL, type Supply, type SupplyStatus } from "@/lib/supplies";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  dueState,
+  UNIT_LABEL,
+  type CycleInput,
+  type CycleUnit,
+} from "@/lib/replacement";
+import {
+  STATUS_LABEL,
+  supplyNextDue,
+  type Supply,
+  type SupplyStatus,
+} from "@/lib/supplies";
 
-const ACTIONS: { status: SupplyStatus; label: string }[] = [
+type Run = (action: () => Promise<ActionResult>, onDone?: () => void) => void;
+
+const STATUS_ACTIONS: { status: SupplyStatus; label: string }[] = [
   { status: "order_needed", label: "주문 필요" },
   { status: "ordered", label: "주문 완료" },
-  { status: "sufficient", label: "교체 완료" },
+  // 실수 복구용. 교체 완료와 달리 마지막 교체일을 바꾸지 않는다.
+  { status: "sufficient", label: "충분함으로" },
 ];
 
 const BADGE_VARIANT: Record<SupplyStatus, "destructive" | "default" | "secondary"> = {
@@ -53,11 +70,30 @@ const formatter = new Intl.DateTimeFormat("ko-KR", {
   minute: "2-digit",
 });
 
-export function SupplyList({ supplies }: { supplies: Supply[] }) {
+// "YYYY-MM-DD"를 "3월 10일"로. 올해가 아니면 연도를 붙인다.
+function formatDay(date: string, today: string) {
+  const [y, m, d] = date.split("-").map(Number);
+  const prefix = date.slice(0, 4) === today.slice(0, 4) ? "" : `${y}년 `;
+  return `${prefix}${m}월 ${d}일`;
+}
+
+const EMPTY_CYCLE = (today: string): CycleInput => ({
+  value: "",
+  unit: "month",
+  date: today,
+});
+
+export function SupplyList({
+  supplies,
+  today,
+}: {
+  supplies: Supply[];
+  today: string;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const run = (action: () => Promise<ActionResult>, onDone?: () => void) => {
+  const run: Run = (action, onDone) => {
     setError(null);
     startTransition(async () => {
       const result = await action();
@@ -68,7 +104,7 @@ export function SupplyList({ supplies }: { supplies: Supply[] }) {
 
   return (
     <div className="flex w-full flex-col gap-6">
-      <AddForm disabled={isPending} onAdd={(name, done) => run(() => addSupply(name), done)} />
+      <AddForm disabled={isPending} today={today} run={run} />
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -91,6 +127,7 @@ export function SupplyList({ supplies }: { supplies: Supply[] }) {
             <SupplyItem
               key={supply.id}
               supply={supply}
+              today={today}
               disabled={isPending}
               run={run}
             />
@@ -101,93 +138,200 @@ export function SupplyList({ supplies }: { supplies: Supply[] }) {
   );
 }
 
+function CycleFields({
+  idPrefix,
+  value,
+  today,
+  onChange,
+}: {
+  idPrefix: string;
+  value: CycleInput;
+  today: string;
+  onChange: (next: CycleInput) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="grid gap-1">
+          <Label htmlFor={`${idPrefix}-cycle`}>교체 주기 (선택)</Label>
+          <div className="flex gap-2">
+            <Input
+              id={`${idPrefix}-cycle`}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={999}
+              placeholder="예: 3"
+              className="w-24"
+              value={value.value}
+              onChange={(e) => onChange({ ...value, value: e.target.value })}
+            />
+            <NativeSelect
+              aria-label="교체 주기 단위"
+              value={value.unit}
+              onChange={(e) => onChange({ ...value, unit: e.target.value })}
+            >
+              {(Object.keys(UNIT_LABEL) as CycleUnit[]).map((unit) => (
+                <NativeSelectOption key={unit} value={unit}>
+                  {UNIT_LABEL[unit]}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+        </div>
+        {value.value.trim() !== "" && (
+          <div className="grid gap-1">
+            <Label htmlFor={`${idPrefix}-date`}>마지막 교체일</Label>
+            <Input
+              id={`${idPrefix}-date`}
+              type="date"
+              max={today}
+              value={value.date}
+              onChange={(e) => onChange({ ...value, date: e.target.value })}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function AddForm({
   disabled,
-  onAdd,
+  today,
+  run,
 }: {
   disabled: boolean;
-  onAdd: (name: string, done: () => void) => void;
+  today: string;
+  run: Run;
 }) {
   const [name, setName] = useState("");
+  const [cycle, setCycle] = useState<CycleInput>(EMPTY_CYCLE(today));
 
   return (
     <form
-      className="flex gap-2"
+      className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (!name.trim()) return;
-        onAdd(name, () => setName(""));
+        run(
+          () => addSupply(name, cycle),
+          () => {
+            setName("");
+            setCycle(EMPTY_CYCLE(today));
+          }
+        );
       }}
     >
-      <Input
-        aria-label="새 항목 이름"
-        placeholder="새 항목 이름 (예: 치약)"
-        maxLength={100}
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-      />
-      <Button type="submit" disabled={disabled || !name.trim()}>
-        <PlusIcon data-icon="inline-start" />
-        추가
-      </Button>
+      <div className="flex gap-2">
+        <Input
+          aria-label="새 항목 이름"
+          placeholder="새 항목 이름 (예: 치약)"
+          maxLength={100}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <Button type="submit" disabled={disabled || !name.trim()}>
+          <PlusIcon data-icon="inline-start" />
+          추가
+        </Button>
+      </div>
+      <CycleFields idPrefix="add" value={cycle} today={today} onChange={setCycle} />
     </form>
   );
 }
 
 function SupplyItem({
   supply,
+  today,
   disabled,
   run,
 }: {
   supply: Supply;
+  today: string;
   disabled: boolean;
-  run: (action: () => Promise<ActionResult>, onDone?: () => void) => void;
+  run: Run;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(supply.name);
+  const [cycleDraft, setCycleDraft] = useState<CycleInput>(EMPTY_CYCLE(today));
+
+  const nextDue = supplyNextDue(supply);
+  const due = dueState(nextDue, today);
+
+  const startEditing = () => {
+    setDraft(supply.name);
+    setCycleDraft({
+      value: supply.cycleValue === null ? "" : String(supply.cycleValue),
+      unit: supply.cycleUnit ?? "month",
+      date: supply.lastReplacedOn ?? today,
+    });
+    setEditing(true);
+  };
 
   return (
     <li>
       <Card size="sm">
         <CardContent className="flex flex-col gap-3">
-          <div className="flex items-start justify-between gap-2">
-            {editing ? (
-              <form
-                className="flex flex-1 gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  run(() => renameSupply(supply.id, draft), () => setEditing(false));
-                }}
-              >
-                <Input
-                  aria-label="항목 이름"
-                  maxLength={100}
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  autoFocus
-                />
+          {editing ? (
+            <form
+              className="flex flex-col gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                run(
+                  () => updateSupply(supply.id, draft, cycleDraft),
+                  () => setEditing(false)
+                );
+              }}
+            >
+              <Input
+                aria-label="항목 이름"
+                maxLength={100}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                autoFocus
+              />
+              <CycleFields
+                idPrefix={`edit-${supply.id}`}
+                value={cycleDraft}
+                today={today}
+                onChange={setCycleDraft}
+              />
+              <div className="flex gap-2">
                 <Button type="submit" disabled={disabled || !draft.trim()}>
                   저장
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => {
-                    setDraft(supply.name);
-                    setEditing(false);
-                  }}
+                  onClick={() => setEditing(false)}
                 >
                   취소
                 </Button>
-              </form>
-            ) : (
-              <>
+              </div>
+            </form>
+          ) : (
+            <>
+              <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 flex-col gap-1">
                   <span className="font-medium break-words">{supply.name}</span>
                   <span className="text-sm text-muted-foreground">
                     {supply.lastChangedByName} ·{" "}
                     {formatter.format(new Date(supply.lastChangedAt))}
                   </span>
+                  {(nextDue || supply.lastReplacedOn) && (
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                      {nextDue && <span>다음 교체 {formatDay(nextDue, today)}</span>}
+                      {due && (
+                        <Badge variant={due === "overdue" ? "destructive" : "outline"}>
+                          {due === "overdue" ? "교체 시기 지남" : "교체 임박"}
+                        </Badge>
+                      )}
+                      {supply.lastReplacedOn && (
+                        <span>마지막 교체 {formatDay(supply.lastReplacedOn, today)}</span>
+                      )}
+                    </span>
+                  )}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <Badge variant={BADGE_VARIANT[supply.status]}>
@@ -196,11 +340,8 @@ function SupplyItem({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`${supply.name} 이름 수정`}
-                    onClick={() => {
-                      setDraft(supply.name);
-                      setEditing(true);
-                    }}
+                    aria-label={`${supply.name} 수정`}
+                    onClick={startEditing}
                   >
                     <PencilIcon />
                   </Button>
@@ -209,22 +350,30 @@ function SupplyItem({
                     onDelete={() => run(() => deleteSupply(supply.id))}
                   />
                 </div>
-              </>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {ACTIONS.map(({ status, label }) => (
-              <Button
-                key={status}
-                variant={status === supply.status ? "secondary" : "outline"}
-                size="sm"
-                disabled={disabled || status === supply.status}
-                onClick={() => run(() => setSupplyStatus(supply.id, status))}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {STATUS_ACTIONS.map(({ status, label }) => (
+                  <Button
+                    key={status}
+                    variant={status === supply.status ? "secondary" : "outline"}
+                    size="sm"
+                    disabled={disabled || status === supply.status}
+                    onClick={() => run(() => setSupplyStatus(supply.id, status))}
+                  >
+                    {label}
+                  </Button>
+                ))}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={disabled}
+                  onClick={() => run(() => replaceSupply(supply.id))}
+                >
+                  교체 완료
+                </Button>
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
     </li>

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { todayInSeoul, validateCycleInput, type CycleInput } from "@/lib/replacement";
 import { createClient } from "@/lib/supabase/server";
 import type { SupplyStatus } from "@/lib/supplies";
 
@@ -15,27 +16,60 @@ function cleanName(raw: string) {
   return name.length >= 1 && name.length <= 100 ? name : null;
 }
 
-export async function addSupply(rawName: string): Promise<ActionResult> {
+const NAME_ERROR = "이름을 1자 이상 100자 이하로 입력해 주세요.";
+
+export async function addSupply(
+  rawName: string,
+  cycleInput: CycleInput
+): Promise<ActionResult> {
   const name = cleanName(rawName);
-  if (!name) return { error: "이름을 1자 이상 100자 이하로 입력해 주세요." };
+  if (!name) return { error: NAME_ERROR };
+
+  const parsed = validateCycleInput(cycleInput, todayInSeoul());
+  if (!parsed.ok) return { error: parsed.error };
 
   const supabase = await createClient();
-  const { error } = await supabase.from("supplies").insert({ name });
+  const { error } = await supabase.from("supplies").insert({
+    name,
+    ...(parsed.cycle && {
+      cycle_value: parsed.cycle.value,
+      cycle_unit: parsed.cycle.unit,
+      last_replaced_on: parsed.cycle.lastReplacedOn,
+    }),
+  });
   if (error) return { error: FAILED };
 
   revalidatePath("/");
   return {};
 }
 
-export async function renameSupply(
+// 이름과 교체 주기를 고친다. 주기를 비우면 주기만 지우고 마지막 교체일은 남긴다.
+// 상태는 건드리지 않으므로 마지막 변경(누가, 언제)도 바뀌지 않는다.
+export async function updateSupply(
   id: string,
-  rawName: string
+  rawName: string,
+  cycleInput: CycleInput
 ): Promise<ActionResult> {
   const name = cleanName(rawName);
-  if (!name) return { error: "이름을 1자 이상 100자 이하로 입력해 주세요." };
+  if (!name) return { error: NAME_ERROR };
+
+  const parsed = validateCycleInput(cycleInput, todayInSeoul());
+  if (!parsed.ok) return { error: parsed.error };
 
   const supabase = await createClient();
-  const { error } = await supabase.from("supplies").update({ name }).eq("id", id);
+  const { error } = await supabase
+    .from("supplies")
+    .update(
+      parsed.cycle
+        ? {
+            name,
+            cycle_value: parsed.cycle.value,
+            cycle_unit: parsed.cycle.unit,
+            last_replaced_on: parsed.cycle.lastReplacedOn,
+          }
+        : { name, cycle_value: null, cycle_unit: null }
+    )
+    .eq("id", id);
   if (error) return { error: FAILED };
 
   revalidatePath("/");
@@ -52,6 +86,20 @@ export async function setSupplyStatus(
   const { error } = await supabase
     .from("supplies")
     .update({ status })
+    .eq("id", id);
+  if (error) return { error: FAILED };
+
+  revalidatePath("/");
+  return {};
+}
+
+// 교체 완료: 충분함으로 되돌리고 마지막 교체일을 오늘(한국 시간)로 바꾼다.
+// 이미 충분함이면 상태가 같으므로 마지막 변경은 그대로이고 마지막 교체일만 바뀐다.
+export async function replaceSupply(id: string): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("supplies")
+    .update({ status: "sufficient", last_replaced_on: todayInSeoul() })
     .eq("id", id);
   if (error) return { error: FAILED };
 

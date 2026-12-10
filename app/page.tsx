@@ -4,6 +4,7 @@ import { LogoutButton } from "@/components/logout-button";
 import { SupplyList } from "@/components/supply-list";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { createClient } from "@/lib/supabase/server";
+import { todayInSeoul } from "@/lib/replacement";
 import { sortSupplies, toSupply } from "@/lib/supplies";
 
 export default async function Home() {
@@ -21,8 +22,12 @@ export default async function Home() {
       .maybeSingle(),
     supabase
       .from("supplies")
-      .select("id, name, status, last_changed_by_name, last_changed_at"),
+      .select(
+        "id, name, status, last_changed_by_name, last_changed_at, cycle_value, cycle_unit, last_replaced_on"
+      ),
   ]);
+
+  const today = todayInSeoul();
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-8">
@@ -46,7 +51,10 @@ export default async function Home() {
           </AlertDescription>
         </Alert>
       ) : (
-        <SupplyList supplies={sortSupplies((rows ?? []).map(toSupply))} />
+        <SupplyList
+          supplies={sortSupplies((rows ?? []).map(toSupply), today)}
+          today={today}
+        />
       )}
     </main>
   );
