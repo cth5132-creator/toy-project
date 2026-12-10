@@ -78,20 +78,39 @@ export async function addVehicleItem(
   if (!parsed.ok) return { error: parsed.error };
 
   const supabase = await createClient();
-  const { error } = await supabase.from("vehicle_items").insert({
-    vehicle_id: vehicleId,
-    name: parsed.item.name,
-    cycle_km: parsed.item.cycleKm,
-    cycle_value: parsed.item.cycleValue,
-    cycle_unit: parsed.item.cycleUnit,
-    last_replaced_on: parsed.item.lastReplacedOn,
-    last_replaced_km: parsed.item.lastReplacedKm,
-  });
+  const { data, error } = await supabase
+    .from("vehicle_items")
+    .insert({
+      vehicle_id: vehicleId,
+      name: parsed.item.name,
+      cycle_km: parsed.item.cycleKm,
+      cycle_value: parsed.item.cycleValue,
+      cycle_unit: parsed.item.cycleUnit,
+    })
+    .select("id")
+    .single();
   if (error) return { error: FAILED };
+
+  // 입력한 마지막 교체일(과 주행거리)은 첫 교체 기록이 된다. 비워 두면 기록 없이 추가된다.
+  if (parsed.item.lastReplacedOn) {
+    const { error: recordError } = await supabase.from("replacement_records").insert({
+      vehicle_item_id: data.id,
+      replaced_on: parsed.item.lastReplacedOn,
+      replaced_km: parsed.item.lastReplacedKm,
+    });
+    if (recordError) {
+      revalidatePath("/vehicles");
+      return {
+        error:
+          "항목은 추가했지만 마지막 교체는 저장하지 못했습니다. 이력에서 기록을 추가해 주세요.",
+      };
+    }
+  }
   return done();
 }
 
-// 주기와 기록만 고친다. 상태는 건드리지 않으므로 마지막 변경도 바뀌지 않는다.
+// 이름과 주기만 고친다. 마지막 교체는 교체 이력에서 다룬다.
+// 상태는 건드리지 않으므로 마지막 변경도 바뀌지 않는다.
 export async function updateVehicleItem(
   id: string,
   input: ItemInput
@@ -107,8 +126,6 @@ export async function updateVehicleItem(
       cycle_km: parsed.item.cycleKm,
       cycle_value: parsed.item.cycleValue,
       cycle_unit: parsed.item.cycleUnit,
-      last_replaced_on: parsed.item.lastReplacedOn,
-      last_replaced_km: parsed.item.lastReplacedKm,
     })
     .eq("id", id);
   if (error) return { error: FAILED };

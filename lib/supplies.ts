@@ -1,4 +1,5 @@
 import { dueState, nextDueDate, type CycleUnit } from "@/lib/replacement";
+import type { ReplacementRecord } from "@/lib/replacement-history";
 
 export type SupplyStatus = "sufficient" | "order_needed" | "ordered";
 
@@ -11,6 +12,7 @@ export type Supply = {
   cycleValue: number | null;
   cycleUnit: CycleUnit | null;
   lastReplacedOn: string | null;
+  records: ReplacementRecord[];
 };
 
 export const STATUS_LABEL: Record<SupplyStatus, string> = {
@@ -55,7 +57,10 @@ type SupplyRow = {
   last_replaced_on: string | null;
 };
 
-export function toSupply(row: SupplyRow): Supply {
+export function toSupply(
+  row: SupplyRow,
+  records: ReplacementRecord[] = []
+): Supply {
   return {
     id: row.id,
     name: row.name,
@@ -65,5 +70,6 @@ export function toSupply(row: SupplyRow): Supply {
     cycleValue: row.cycle_value,
     cycleUnit: row.cycle_unit,
     lastReplacedOn: row.last_replaced_on,
+    records,
   };
 }

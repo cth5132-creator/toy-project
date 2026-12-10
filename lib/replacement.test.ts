@@ -84,9 +84,12 @@ describe("validateCycleInput (인수 기준 1, 2, 12)", () => {
     }
   });
 
-  test("주기가 있는데 마지막 교체일이 비면 거절한다", () => {
-    const result = validateCycleInput({ value: "3", unit: "month", date: "" }, today);
-    expect(result.ok).toBe(false);
+  // replacement-history 인수 기준 11, 12: 마지막 교체일은 비워도 저장된다(교체 기록 없음).
+  test("주기가 있고 마지막 교체일이 비어 있으면 기록 없는 주기로 통과한다", () => {
+    expect(validateCycleInput({ value: "3", unit: "month", date: "" }, today)).toEqual({
+      ok: true,
+      cycle: { value: 3, unit: "month", lastReplacedOn: null },
+    });
   });
 
   test("오늘보다 미래 날짜는 거절한다", () => {

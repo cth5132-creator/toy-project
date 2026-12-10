@@ -1,11 +1,12 @@
-import { render, screen, within } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import VehiclesPage from "@/app/vehicles/page";
 
 const state = vi.hoisted(() => ({
   vehicles: { data: [] as unknown[] | null, error: null as { message: string } | null },
   items: { data: [] as unknown[] | null, error: null as { message: string } | null },
+  records: { data: [] as unknown[] | null, error: null as { message: string } | null },
 }));
 
 vi.mock("next/navigation", () => ({
@@ -15,6 +16,11 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/lib/supabase/client", () => ({ createClient: vi.fn() }));
+
+vi.mock("@/app/record-actions", () => ({
+  addReplacementRecord: vi.fn(),
+  deleteReplacementRecord: vi.fn(),
+}));
 
 vi.mock("@/app/vehicle-actions", () => ({
   addVehicle: vi.fn(),
@@ -50,11 +56,18 @@ vi.mock("@/lib/supabase/server", () => ({
         if (table === "vehicles") {
           return { order: async () => state.vehicles };
         }
+        if (table === "replacement_records") {
+          return { not: async () => state.records };
+        }
         return Promise.resolve(state.items);
       },
     }),
   }),
 }));
+
+beforeEach(() => {
+  state.records = { data: [], error: null };
+});
 
 const vehicleRow = (id: string, name: string, mileage: number) => ({
   id,
@@ -196,4 +209,70 @@ test("목록을 불러오지 못하면 오류 안내를 보여준다", async () 
   render(await VehiclesPage());
 
   expect(screen.getByText("차량 목록을 불러오지 못했습니다")).toBeInTheDocument();
+});
+
+test("항목마다 자기 교체 기록 건수를 접힌 채로 보여준다 (replacement-history 인수 기준 1)", async () => {
+  state.vehicles = { data: [vehicleRow("v1", "아반떼", 26_000)], error: null };
+  state.items = {
+    data: [
+      itemRow({ id: "i1", name: "엔진오일", cycle_km: 10_000 }),
+      itemRow({ id: "i2", name: "와이퍼" }),
+    ],
+    error: null,
+  };
+  state.records = {
+    data: [
+      {
+        id: "r1",
+        supply_id: null,
+        vehicle_item_id: "i1",
+        replaced_on: "2026-09-10",
+        replaced_km: 13_000,
+        recorded_by_name: "채은",
+        created_at: "2026-09-10T01:00:00Z",
+      },
+      {
+        id: "r2",
+        supply_id: null,
+        vehicle_item_id: "i1",
+        replaced_on: "2026-03-10",
+        replaced_km: null,
+        recorded_by_name: "기존 기록",
+        created_at: "2026-03-10T01:00:00Z",
+      },
+    ],
+    error: null,
+  };
+  render(await VehiclesPage());
+
+  expect(screen.getByRole("button", { name: "교체 이력 (2건)" })).toHaveAttribute(
+    "aria-expanded",
+    "false"
+  );
+  expect(screen.getByRole("button", { name: "교체 이력 (0건)" })).toBeInTheDocument();
+});
+
+test("교체 기록을 불러오지 못하면 오류 안내를 보여준다", async () => {
+  state.vehicles = { data: [], error: null };
+  state.items = { data: [], error: null };
+  state.records = { data: null, error: { message: "boom" } };
+  render(await VehiclesPage());
+
+  expect(screen.getByText("차량 목록을 불러오지 못했습니다")).toBeInTheDocument();
+});
+
+test("항목 수정에는 마지막 교체 입력란이 없고 항목 추가에는 있다 (replacement-history 인수 기준 10, 11)", async () => {
+  state.vehicles = { data: [vehicleRow("v1", "아반떼", 26_000)], error: null };
+  state.items = { data: [itemRow({ id: "i1", name: "엔진오일", cycle_km: 10_000 })], error: null };
+  render(await VehiclesPage());
+
+  fireEvent.click(screen.getByRole("button", { name: "엔진오일 수정" }));
+  expect(screen.getByLabelText("항목 이름")).toBeInTheDocument();
+  expect(screen.queryByLabelText(/마지막 교체일/)).not.toBeInTheDocument();
+  expect(screen.queryByLabelText(/마지막 교체 주행거리/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "취소" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "항목 추가" }));
+  expect(screen.getByLabelText(/마지막 교체일/)).toBeInTheDocument();
+  expect(screen.getByLabelText(/마지막 교체 주행거리/)).toBeInTheDocument();
 });

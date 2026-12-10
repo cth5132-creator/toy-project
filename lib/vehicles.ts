@@ -6,6 +6,7 @@ import {
   type CycleUnit,
   type DueState,
 } from "@/lib/replacement";
+import type { ReplacementRecord } from "@/lib/replacement-history";
 import type { SupplyStatus } from "@/lib/supplies";
 
 // 남은 거리가 이 값 이하이면 교체 임박. 날짜 기준의 7일과 짝이 되는 값이다.
@@ -26,6 +27,7 @@ export type VehicleItem = {
   cycleUnit: CycleUnit | null;
   lastReplacedOn: string | null;
   lastReplacedKm: number | null;
+  records: ReplacementRecord[];
 };
 
 export type Vehicle = {
@@ -171,8 +173,8 @@ export type ItemResult =
 
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 
-// 체크를 끈 주기는 버리고, 마지막 교체 기록은 주기와 상관없이 남긴다.
-// 기록은 비워 둘 수 있다(기본 항목처럼 교체 기록 없음으로 시작할 수 있다).
+// 체크를 끈 주기는 버린다. 마지막 교체일과 주행거리는 항목을 추가할 때 첫 교체 기록이 되고,
+// 비워 두면 기록 없이 시작한다(기본 항목처럼). 수정 때는 쓰지 않는다.
 export function validateItemInput(input: ItemInput, today: string): ItemResult {
   const name = input.name.trim();
   if (name.length < 1 || name.length > 100) {
@@ -217,6 +219,8 @@ export function validateItemInput(input: ItemInput, today: string): ItemResult {
 
   let lastReplacedKm: number | null = null;
   if (input.lastReplacedKm.trim() !== "") {
+    // 첫 교체 기록은 날짜가 필수라 주행거리만으로는 만들 수 없다.
+    if (lastReplacedOn === null) return fail("마지막 교체일도 함께 입력해 주세요.");
     const km = validateMileage(input.lastReplacedKm);
     if (!km.ok) return fail("마지막 교체 주행거리는 0 이상의 정수로 입력해 주세요.");
     lastReplacedKm = km.mileage;
@@ -250,7 +254,10 @@ type VehicleRow = {
   mileage_updated_at: string;
 };
 
-export function toVehicleItem(row: VehicleItemRow): VehicleItem {
+export function toVehicleItem(
+  row: VehicleItemRow,
+  records: ReplacementRecord[] = []
+): VehicleItem {
   return {
     id: row.id,
     vehicleId: row.vehicle_id,
@@ -263,16 +270,23 @@ export function toVehicleItem(row: VehicleItemRow): VehicleItem {
     cycleUnit: row.cycle_unit,
     lastReplacedOn: row.last_replaced_on,
     lastReplacedKm: row.last_replaced_km,
+    records,
   };
 }
 
-export function toVehicle(row: VehicleRow, items: VehicleItemRow[]): Vehicle {
+export function toVehicle(
+  row: VehicleRow,
+  items: VehicleItemRow[],
+  records: Map<string, ReplacementRecord[]> = new Map()
+): Vehicle {
   return {
     id: row.id,
     name: row.name,
     mileage: row.mileage,
     mileageUpdatedByName: row.mileage_updated_by_name,
     mileageUpdatedAt: row.mileage_updated_at,
-    items: items.filter((item) => item.vehicle_id === row.id).map(toVehicleItem),
+    items: items
+      .filter((item) => item.vehicle_id === row.id)
+      .map((item) => toVehicleItem(item, records.get(item.id))),
   };
 }
