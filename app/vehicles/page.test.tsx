@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   vehicles: { data: [] as unknown[] | null, error: null as { message: string } | null },
   items: { data: [] as unknown[] | null, error: null as { message: string } | null },
   records: { data: [] as unknown[] | null, error: null as { message: string } | null },
+  supplies: { data: [] as unknown[], error: null },
 }));
 
 vi.mock("next/navigation", () => ({
@@ -59,6 +60,9 @@ vi.mock("@/lib/supabase/server", () => ({
         if (table === "replacement_records") {
           return { not: async () => state.records };
         }
+        if (table === "supplies") {
+          return Promise.resolve(state.supplies);
+        }
         return Promise.resolve(state.items);
       },
     }),
@@ -67,6 +71,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 beforeEach(() => {
   state.records = { data: [], error: null };
+  state.supplies = { data: [], error: null };
 });
 
 const vehicleRow = (id: string, name: string, mileage: number) => ({
@@ -275,4 +280,53 @@ test("항목 수정에는 마지막 교체 입력란이 없고 항목 추가에�
   fireEvent.click(screen.getByRole("button", { name: "항목 추가" }));
   expect(screen.getByLabelText(/마지막 교체일/)).toBeInTheDocument();
   expect(screen.getByLabelText(/마지막 교체 주행거리/)).toBeInTheDocument();
+});
+
+test("차량 탭을 보고 있어도 집 탭의 다가온 항목 수가 보인다 (due-signal-display 인수 기준 1)", async () => {
+  state.vehicles = { data: [], error: null };
+  state.items = { data: [], error: null };
+  state.supplies = {
+    data: [
+      {
+        id: "1",
+        name: "칫솔",
+        status: "sufficient",
+        last_changed_by_name: "민수",
+        last_changed_at: "2026-12-01T01:00:00Z",
+        cycle_value: 1,
+        cycle_unit: "month",
+        last_replaced_on: "2026-11-01",
+      },
+    ],
+    error: null,
+  };
+  render(await VehiclesPage());
+
+  expect(screen.getByRole("tab", { name: /집.*교체가 다가온 항목 1건/ })).toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: "차량" })).toBeInTheDocument();
+});
+
+test("다가온 차량 항목만 강조하고 지남이 임박과 다르다 (due-signal-display 인수 기준 4, 5)", async () => {
+  state.vehicles = { data: [vehicleRow("v1", "아반떼", 35_000)], error: null };
+  state.items = {
+    data: [
+      itemRow({ id: "i1", name: "엔진오일", cycle_km: 10_000, last_replaced_km: 20_000 }), // 지남
+      itemRow({ id: "i2", name: "타이어", cycle_km: 10_000, last_replaced_km: 26_000 }), // 36,000 임박
+      itemRow({ id: "i3", name: "와이퍼", cycle_km: 10_000, last_replaced_km: 30_000 }), // 여유
+      itemRow({ id: "i4", name: "배터리" }),
+    ],
+    error: null,
+  };
+  render(await VehiclesPage());
+
+  const dueOf = (name: string) =>
+    screen
+      .getAllByRole("listitem")
+      .find((li) => li.textContent?.startsWith(name))
+      ?.getAttribute("data-due") ?? null;
+
+  expect(dueOf("엔진오일")).toBe("overdue");
+  expect(dueOf("타이어")).toBe("soon");
+  expect(dueOf("와이퍼")).toBeNull();
+  expect(dueOf("배터리")).toBeNull();
 });

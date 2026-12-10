@@ -290,3 +290,16 @@ export function toVehicle(
       .map((item) => toVehicleItem(item, records.get(item.id))),
   };
 }
+
+// 교체 임박 또는 교체 시기 지남 표시가 붙은 항목 수. 상태와 상관없이 세고,
+// 차량마다 자기 현재 주행거리로 판단한다.
+export function countDueVehicleItems(vehicles: Vehicle[], today: string): number {
+  return vehicles.reduce(
+    (total, vehicle) =>
+      total +
+      vehicle.items.filter(
+        (item) => vehicleItemDue(item, vehicle.mileage, today).overall !== null
+      ).length,
+    0
+  );
+}

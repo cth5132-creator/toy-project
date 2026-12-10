@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { sortSupplies, type Supply } from "@/lib/supplies";
+import { countDueSupplies, sortSupplies, type Supply } from "@/lib/supplies";
 
 const TODAY = "2026-12-10";
 
@@ -111,5 +111,50 @@ describe("정렬 (인수 기준 11)", () => {
     sortSupplies(input, TODAY);
 
     expect(names(input)).toEqual(["a", "b"]);
+  });
+});
+
+describe("countDueSupplies: 다가온 항목 수 (due-signal-display 인수 기준 2, 3)", () => {
+  const cycle = (lastReplacedOn: string) => ({
+    value: 1,
+    unit: "month" as const,
+    lastReplacedOn,
+  });
+
+  test("교체 임박(7일 이하)과 교체 시기 지남을 센다", () => {
+    const supplies = [
+      supply("지남", "sufficient", "2026-12-01T00:00:00Z", cycle("2026-10-01")), // 11/01 지남
+      supply("당일", "sufficient", "2026-12-01T00:00:00Z", cycle("2026-11-10")), // 12/10 당일
+      supply("7일 남음", "sufficient", "2026-12-01T00:00:00Z", cycle("2026-11-17")), // 12/17
+    ];
+    expect(countDueSupplies(supplies, TODAY)).toBe(3);
+  });
+
+  test("8일 이상 남았으면 세지 않는다", () => {
+    const supplies = [
+      supply("8일 남음", "sufficient", "2026-12-01T00:00:00Z", cycle("2026-11-18")), // 12/18
+    ];
+    expect(countDueSupplies(supplies, TODAY)).toBe(0);
+  });
+
+  test("주기가 없거나 교체 기록이 없는 항목은 세지 않는다", () => {
+    const supplies = [
+      supply("치약", "sufficient", "2026-12-01T00:00:00Z"),
+      { ...supply("필터", "sufficient", "2026-12-01T00:00:00Z"), cycleValue: 3, cycleUnit: "month" as const },
+    ];
+    expect(countDueSupplies(supplies, TODAY)).toBe(0);
+  });
+
+  test("상태와 상관없이 센다 (주문 완료도 교체 전까지 다가온 항목이다)", () => {
+    const supplies = [
+      supply("a", "order_needed", "2026-12-01T00:00:00Z", cycle("2026-10-01")),
+      supply("b", "ordered", "2026-12-01T00:00:00Z", cycle("2026-10-01")),
+      supply("c", "sufficient", "2026-12-01T00:00:00Z", cycle("2026-10-01")),
+    ];
+    expect(countDueSupplies(supplies, TODAY)).toBe(3);
+  });
+
+  test("항목이 없으면 0이다", () => {
+    expect(countDueSupplies([], TODAY)).toBe(0);
   });
 });

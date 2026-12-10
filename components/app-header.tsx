@@ -1,12 +1,15 @@
 import { AppNav } from "@/components/app-nav";
 import { LogoutButton } from "@/components/logout-button";
+import type { DueCounts } from "@/lib/due-counts";
 
 export function AppHeader({
   section,
   displayName,
+  dueCounts,
 }: {
   section: string;
   displayName: string;
+  dueCounts: DueCounts;
 }) {
   return (
     <header className="flex flex-col gap-4">
@@ -21,7 +24,7 @@ export function AppHeader({
         </div>
         <LogoutButton />
       </div>
-      <AppNav />
+      <AppNav dueCounts={dueCounts} />
     </header>
   );
 }
