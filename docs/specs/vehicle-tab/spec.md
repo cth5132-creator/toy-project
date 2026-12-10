@@ -8,6 +8,7 @@ Sources:
 - [shared-list-auth](../../decisions/shared-list-auth.md): 두 사람이 하나의 목록을 공유하는 구조.
 - [ui-composition](../../decisions/ui-composition.md): shadcn 구성과 상태별 화면 설계 원칙.
 - [home-supplies-shared-status/spec.md](../home-supplies-shared-status/spec.md), [replacement-cycle/spec.md](../replacement-cycle/spec.md): 이미 구현된 집 소모품 목록, 상태 전환, 날짜 기준 교체 주기. 이 spec은 같은 상태 흐름과 표시 방식을 차량에도 쓴다.
+- [replacement-history/spec.md](../replacement-history/spec.md): 마지막 교체일과 마지막 교체 주행거리를 교체 이력의 가장 최근 기록으로 정하게 바꾼다. 이 spec의 인수 기준 7·13 중 그 두 값을 직접 입력하고 갱신한다는 부분은 그 spec이 대체한다.
 
 ## 해결하려는 일
 
