@@ -320,14 +320,14 @@ function MileageForm({
   disabled: boolean;
   run: Run;
 }) {
-  const [value, setValue] = useState(String(vehicle.mileage));
-
   return (
     <form
       key={`${vehicle.mileage}-${vehicle.mileageUpdatedAt}`}
       className="flex flex-col gap-1"
       onSubmit={(e) => {
         e.preventDefault();
+        // 입력란에 보이는 값을 그대로 보낸다. 값을 따로 들고 있으면 다시 만들어진 입력란과 어긋난다.
+        const value = String(new FormData(e.currentTarget).get("mileage") ?? "");
         run(() => updateMileage(vehicle.id, value));
       }}
     >
@@ -335,12 +335,12 @@ function MileageForm({
       <div className="flex gap-2">
         <Input
           id={`mileage-${vehicle.id}`}
+          name="mileage"
           type="number"
           inputMode="numeric"
           min={0}
           className="w-40"
           defaultValue={vehicle.mileage}
-          onChange={(e) => setValue(e.target.value)}
         />
         <Button type="submit" variant="secondary" disabled={disabled}>
           저장
