@@ -25,6 +25,7 @@ function item(overrides: Partial<VehicleItem> = {}): VehicleItem {
     cycleUnit: null,
     lastReplacedOn: null,
     lastReplacedKm: null,
+    records: [],
     ...overrides,
   };
 }
@@ -335,8 +336,10 @@ describe("validateItemInput: 항목 입력 (인수 기준 7)", () => {
     ["날짜 주기 단위 이상함", { dateEnabled: true, dateValue: "3", dateUnit: "year" }],
     ["미래의 마지막 교체일", { lastReplacedOn: "2026-12-11" }],
     ["형식이 틀린 마지막 교체일", { lastReplacedOn: "2026-02-30" }],
-    ["음수 마지막 교체 주행거리", { lastReplacedKm: "-5" }],
-    ["너무 큰 마지막 교체 주행거리", { lastReplacedKm: "10000000" }],
+    // 첫 기록은 날짜가 필수라 주행거리만으로는 만들 수 없다(replacement-history 인수 기준 11).
+    ["날짜 없이 마지막 교체 주행거리만", { lastReplacedKm: "26000" }],
+    ["음수 마지막 교체 주행거리", { lastReplacedOn: "2026-09-10", lastReplacedKm: "-5" }],
+    ["너무 큰 마지막 교체 주행거리", { lastReplacedOn: "2026-09-10", lastReplacedKm: "10000000" }],
     ["이름 없음", { name: "  " }],
   ])("%s는 저장하지 않고 이유를 알려 준다", (_label, patch) => {
     const result = validateItemInput({ ...base, ...patch }, TODAY);

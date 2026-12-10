@@ -4,6 +4,7 @@ import { AppHeader } from "@/components/app-header";
 import { VehicleList } from "@/components/vehicle-list";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { todayInSeoul } from "@/lib/replacement";
+import { groupRecords, RECORD_COLUMNS } from "@/lib/replacement-history";
 import { createClient } from "@/lib/supabase/server";
 import { toVehicle } from "@/lib/vehicles";
 
@@ -14,7 +15,7 @@ export default async function VehiclesPage() {
   const userId = data?.claims.sub;
   if (!userId) redirect("/auth/login");
 
-  const [{ data: profile }, vehiclesResult, itemsResult] = await Promise.all([
+  const [{ data: profile }, vehiclesResult, itemsResult, recordsResult] = await Promise.all([
     supabase
       .from("profiles")
       .select("display_name")
@@ -29,11 +30,16 @@ export default async function VehiclesPage() {
       .select(
         "id, vehicle_id, name, status, last_changed_by_name, last_changed_at, cycle_km, cycle_value, cycle_unit, last_replaced_on, last_replaced_km"
       ),
+    supabase
+      .from("replacement_records")
+      .select(RECORD_COLUMNS)
+      .not("vehicle_item_id", "is", null),
   ]);
 
-  const failed = vehiclesResult.error || itemsResult.error;
+  const failed = vehiclesResult.error || itemsResult.error || recordsResult.error;
   const items = itemsResult.data ?? [];
-  const vehicles = (vehiclesResult.data ?? []).map((row) => toVehicle(row, items));
+  const records = groupRecords(recordsResult.data ?? []);
+  const vehicles = (vehiclesResult.data ?? []).map((row) => toVehicle(row, items, records));
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-8">

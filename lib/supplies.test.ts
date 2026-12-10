@@ -18,6 +18,7 @@ const supply = (
   cycleValue: cycle?.value ?? null,
   cycleUnit: cycle?.unit ?? null,
   lastReplacedOn: cycle?.lastReplacedOn ?? null,
+  records: [],
 });
 
 const names = (supplies: Supply[]) => supplies.map((s) => s.name);

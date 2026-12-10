@@ -63,7 +63,7 @@ export function todayInSeoul(now: Date = new Date()): string {
 export type CycleInput = { value: string; unit: string; date: string };
 
 export type CycleResult =
-  | { ok: true; cycle: { value: number; unit: CycleUnit; lastReplacedOn: string } | null }
+  | { ok: true; cycle: { value: number; unit: CycleUnit; lastReplacedOn: string | null } | null }
   | { ok: false; error: string };
 
 export function validateCycleInput(input: CycleInput, today: string): CycleResult {
@@ -77,18 +77,22 @@ export function validateCycleInput(input: CycleInput, today: string): CycleResul
   if (!UNITS.includes(input.unit as CycleUnit)) {
     return { ok: false, error: "교체 주기 단위를 골라 주세요." };
   }
-  if (input.date === "") {
-    return { ok: false, error: "마지막 교체일을 입력해 주세요." };
-  }
-  if (!isRealDate(input.date)) {
-    return { ok: false, error: "마지막 교체일 형식이 올바르지 않습니다." };
-  }
-  if (input.date > today) {
-    return { ok: false, error: "마지막 교체일은 오늘 이전 날짜여야 합니다." };
+  // 마지막 교체일은 비워 둘 수 있다. 입력하면 첫 교체 기록이 된다.
+  if (input.date !== "") {
+    if (!isRealDate(input.date)) {
+      return { ok: false, error: "마지막 교체일 형식이 올바르지 않습니다." };
+    }
+    if (input.date > today) {
+      return { ok: false, error: "마지막 교체일은 오늘 이전 날짜여야 합니다." };
+    }
   }
 
   return {
     ok: true,
-    cycle: { value, unit: input.unit as CycleUnit, lastReplacedOn: input.date },
+    cycle: {
+      value,
+      unit: input.unit as CycleUnit,
+      lastReplacedOn: input.date === "" ? null : input.date,
+    },
   };
 }

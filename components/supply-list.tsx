@@ -32,8 +32,12 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
+import { ReplacementHistory } from "@/components/replacement-history";
 import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import {
   dueState,
   UNIT_LABEL,
@@ -47,7 +51,10 @@ import {
   type SupplyStatus,
 } from "@/lib/supplies";
 
-export type Run = (action: () => Promise<ActionResult>, onDone?: () => void) => void;
+export type Run = (
+  action: () => Promise<ActionResult>,
+  onDone?: () => void,
+) => void;
 
 export const STATUS_ACTIONS: { status: SupplyStatus; label: string }[] = [
   { status: "order_needed", label: "주문 필요" },
@@ -56,7 +63,10 @@ export const STATUS_ACTIONS: { status: SupplyStatus; label: string }[] = [
   { status: "sufficient", label: "충분함으로" },
 ];
 
-export const BADGE_VARIANT: Record<SupplyStatus, "destructive" | "default" | "secondary"> = {
+export const BADGE_VARIANT: Record<
+  SupplyStatus,
+  "destructive" | "default" | "secondary"
+> = {
   order_needed: "destructive",
   ordered: "default",
   sufficient: "secondary",
@@ -117,7 +127,8 @@ export function SupplyList({
           <EmptyHeader>
             <EmptyTitle>아직 항목이 없습니다</EmptyTitle>
             <EmptyDescription>
-              위 입력란에 치약, 정수기 필터처럼 관리할 물건의 이름을 적어 첫 항목을 추가해 보세요.
+              위 입력란에 치약, 정수기 필터처럼 관리할 물건의 이름을 적어 첫
+              항목을 추가해 보세요.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -146,6 +157,7 @@ function CycleFields({
   value,
   today,
   onChange,
+  showDate,
 }: {
   idPrefix: string;
   enabled: boolean;
@@ -153,6 +165,8 @@ function CycleFields({
   value: CycleInput;
   today: string;
   onChange: (next: CycleInput) => void;
+  // 마지막 교체일은 항목을 추가할 때만 받는다. 첫 교체 기록이 되고, 수정 때는 이력에서 다룬다.
+  showDate: boolean;
 }) {
   return (
     <div className="flex flex-col gap-2">
@@ -196,17 +210,20 @@ function CycleFields({
               </NativeSelect>
             </div>
           </div>
-          <div className="grid gap-1">
-            <Label htmlFor={`${idPrefix}-date`}>마지막 교체일</Label>
-            <Input
-              id={`${idPrefix}-date`}
-              type="date"
-              max={today}
-              required
-              value={value.date}
-              onChange={(e) => onChange({ ...value, date: e.target.value })}
-            />
-          </div>
+          {showDate && (
+            <div className="grid gap-1">
+              <Label htmlFor={`${idPrefix}-date`}>
+                마지막 교체일 (모르면 비워 두세요)
+              </Label>
+              <Input
+                id={`${idPrefix}-date`}
+                type="date"
+                max={today}
+                value={value.date}
+                onChange={(e) => onChange({ ...value, date: e.target.value })}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -243,7 +260,7 @@ function AddForm({
             setName("");
             setCycleEnabled(false);
             setCycle(EMPTY_CYCLE(today));
-          }
+          },
         );
       }}
     >
@@ -267,6 +284,7 @@ function AddForm({
         value={cycle}
         today={today}
         onChange={setCycle}
+        showDate
       />
     </form>
   );
@@ -297,7 +315,7 @@ function SupplyItem({
     setCycleDraft({
       value: supply.cycleValue === null ? "" : String(supply.cycleValue),
       unit: supply.cycleUnit ?? "month",
-      date: supply.lastReplacedOn ?? today,
+      date: "",
     });
     setEditing(true);
   };
@@ -316,9 +334,9 @@ function SupplyItem({
                     updateSupply(
                       supply.id,
                       draft,
-                      cycleToSend(cycleEnabled, cycleDraft)
+                      cycleToSend(cycleEnabled, cycleDraft),
                     ),
-                  () => setEditing(false)
+                  () => setEditing(false),
                 );
               }}
             >
@@ -336,6 +354,7 @@ function SupplyItem({
                 value={cycleDraft}
                 today={today}
                 onChange={setCycleDraft}
+                showDate={false}
               />
               <div className="flex gap-2">
                 <Button type="submit" disabled={disabled || !draft.trim()}>
@@ -359,16 +378,28 @@ function SupplyItem({
                     {supply.lastChangedByName} ·{" "}
                     {formatter.format(new Date(supply.lastChangedAt))}
                   </span>
-                  {(nextDue || supply.lastReplacedOn) && (
+                  {(nextDue ||
+                    supply.lastReplacedOn ||
+                    supply.cycleValue !== null) && (
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-                      {nextDue && <span>다음 교체 {formatDay(nextDue, today)}</span>}
+                      {nextDue && (
+                        <span>다음 교체 {formatDay(nextDue, today)}</span>
+                      )}
                       {due && (
-                        <Badge variant={due === "overdue" ? "destructive" : "outline"}>
+                        <Badge
+                          variant={
+                            due === "overdue" ? "destructive" : "outline"
+                          }
+                        >
                           {due === "overdue" ? "교체 시기 지남" : "교체 임박"}
                         </Badge>
                       )}
-                      {supply.lastReplacedOn && (
-                        <span>마지막 교체 {formatDay(supply.lastReplacedOn, today)}</span>
+                      {supply.lastReplacedOn ? (
+                        <span>
+                          마지막 교체 {formatDay(supply.lastReplacedOn, today)}
+                        </span>
+                      ) : (
+                        <span>마지막 교체를 입력해 주세요</span>
                       )}
                     </span>
                   )}
@@ -398,7 +429,9 @@ function SupplyItem({
                     variant={status === supply.status ? "secondary" : "outline"}
                     size="sm"
                     disabled={disabled || status === supply.status}
-                    onClick={() => run(() => setSupplyStatus(supply.id, status))}
+                    onClick={() =>
+                      run(() => setSupplyStatus(supply.id, status))
+                    }
                   >
                     {label}
                   </Button>
@@ -412,6 +445,14 @@ function SupplyItem({
                   교체 완료
                 </Button>
               </div>
+              <ReplacementHistory
+                owner={{ kind: "supply", id: supply.id }}
+                records={supply.records}
+                withKm={false}
+                today={today}
+                disabled={disabled}
+                run={run}
+              />
             </>
           )}
         </CardContent>

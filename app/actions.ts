@@ -29,21 +29,39 @@ export async function addSupply(
   if (!parsed.ok) return { error: parsed.error };
 
   const supabase = await createClient();
-  const { error } = await supabase.from("supplies").insert({
-    name,
-    ...(parsed.cycle && {
-      cycle_value: parsed.cycle.value,
-      cycle_unit: parsed.cycle.unit,
-      last_replaced_on: parsed.cycle.lastReplacedOn,
-    }),
-  });
+  const { data, error } = await supabase
+    .from("supplies")
+    .insert({
+      name,
+      ...(parsed.cycle && {
+        cycle_value: parsed.cycle.value,
+        cycle_unit: parsed.cycle.unit,
+      }),
+    })
+    .select("id")
+    .single();
   if (error) return { error: FAILED };
+
+  // 입력한 마지막 교체일은 첫 교체 기록이 된다. 비워 두면 기록 없이 추가된다.
+  if (parsed.cycle?.lastReplacedOn) {
+    const { error: recordError } = await supabase.from("replacement_records").insert({
+      supply_id: data.id,
+      replaced_on: parsed.cycle.lastReplacedOn,
+    });
+    if (recordError) {
+      revalidatePath("/");
+      return {
+        error:
+          "항목은 추가했지만 마지막 교체일은 저장하지 못했습니다. 이력에서 기록을 추가해 주세요.",
+      };
+    }
+  }
 
   revalidatePath("/");
   return {};
 }
 
-// 이름과 교체 주기를 고친다. 주기를 비우면 주기만 지우고 마지막 교체일은 남긴다.
+// 이름과 교체 주기만 고친다. 마지막 교체는 교체 이력에서 다룬다.
 // 상태는 건드리지 않으므로 마지막 변경(누가, 언제)도 바뀌지 않는다.
 export async function updateSupply(
   id: string,
@@ -61,12 +79,7 @@ export async function updateSupply(
     .from("supplies")
     .update(
       parsed.cycle
-        ? {
-            name,
-            cycle_value: parsed.cycle.value,
-            cycle_unit: parsed.cycle.unit,
-            last_replaced_on: parsed.cycle.lastReplacedOn,
-          }
+        ? { name, cycle_value: parsed.cycle.value, cycle_unit: parsed.cycle.unit }
         : { name, cycle_value: null, cycle_unit: null }
     )
     .eq("id", id);
@@ -93,14 +106,11 @@ export async function setSupplyStatus(
   return {};
 }
 
-// 교체 완료: 충분함으로 되돌리고 마지막 교체일을 오늘(한국 시간)로 바꾼다.
-// 이미 충분함이면 상태가 같으므로 마지막 변경은 그대로이고 마지막 교체일만 바뀐다.
+// 교체 완료: 오늘(한국 시간) 교체 기록을 한 건 더하고 충분함으로 되돌린다.
+// 이미 충분함이면 상태가 같으므로 마지막 변경은 그대로이고 기록만 늘어난다.
 export async function replaceSupply(id: string): Promise<ActionResult> {
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("supplies")
-    .update({ status: "sufficient", last_replaced_on: todayInSeoul() })
-    .eq("id", id);
+  const { error } = await supabase.rpc("replace_supply", { p_item_id: id });
   if (error) return { error: FAILED };
 
   revalidatePath("/");

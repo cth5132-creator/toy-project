@@ -44,8 +44,12 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
+import { ReplacementHistory } from "@/components/replacement-history";
 import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { UNIT_LABEL, type CycleUnit, type DueState } from "@/lib/replacement";
 import { STATUS_LABEL } from "@/lib/supplies";
 import {
@@ -146,7 +150,7 @@ function AddVehicleForm({
           () => {
             setName("");
             setMileage("");
-          }
+          },
         );
       }}
     >
@@ -214,7 +218,7 @@ function VehicleSection({
                 e.preventDefault();
                 run(
                   () => renameVehicle(vehicle.id, nameDraft),
-                  () => setRenaming(false)
+                  () => setRenaming(false),
                 );
               }}
             >
@@ -285,11 +289,12 @@ function VehicleSection({
               today={today}
               disabled={disabled}
               submitLabel="추가"
+              showLast
               onCancel={() => setAdding(false)}
               onSubmit={(input) =>
                 run(
                   () => addVehicleItem(vehicle.id, input),
-                  () => setAdding(false)
+                  () => setAdding(false),
                 )
               }
             />
@@ -327,7 +332,9 @@ function MileageForm({
       onSubmit={(e) => {
         e.preventDefault();
         // 입력란에 보이는 값을 그대로 보낸다. 값을 따로 들고 있으면 다시 만들어진 입력란과 어긋난다.
-        const value = String(new FormData(e.currentTarget).get("mileage") ?? "");
+        const value = String(
+          new FormData(e.currentTarget).get("mileage") ?? "",
+        );
         run(() => updateMileage(vehicle.id, value));
       }}
     >
@@ -373,19 +380,21 @@ function itemToInput(item: VehicleItem): ItemInput {
     dateEnabled: item.cycleValue !== null,
     dateValue: item.cycleValue === null ? "" : String(item.cycleValue),
     dateUnit: item.cycleUnit ?? "month",
-    lastReplacedOn: item.lastReplacedOn ?? "",
-    lastReplacedKm: item.lastReplacedKm === null ? "" : String(item.lastReplacedKm),
+    // 마지막 교체는 교체 이력에서 다룬다. 수정 폼에는 입력란이 없다.
+    lastReplacedOn: "",
+    lastReplacedKm: "",
   };
 }
 
 // 추가와 수정에 같이 쓴다. 주행거리 주기와 날짜 교체 주기를 각각 체크해서 켠다.
-// 마지막 교체 기록은 비워 둘 수 있다.
+// 마지막 교체일·주행거리는 추가할 때만 받고 첫 교체 기록이 된다. 비워 둘 수 있다.
 function ItemForm({
   idPrefix,
   initial,
   today,
   disabled,
   submitLabel,
+  showLast,
   onSubmit,
   onCancel,
 }: {
@@ -394,6 +403,7 @@ function ItemForm({
   today: string;
   disabled: boolean;
   submitLabel: string;
+  showLast: boolean;
   onSubmit: (input: ItemInput) => void;
   onCancel: () => void;
 }) {
@@ -486,30 +496,36 @@ function ItemForm({
         )}
       </div>
 
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="grid gap-1">
-          <Label htmlFor={`${idPrefix}-last-on`}>마지막 교체일 (모르면 비워 두세요)</Label>
-          <Input
-            id={`${idPrefix}-last-on`}
-            type="date"
-            max={today}
-            value={draft.lastReplacedOn}
-            onChange={(e) => set({ lastReplacedOn: e.target.value })}
-          />
+      {showLast && (
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="grid gap-1">
+            <Label htmlFor={`${idPrefix}-last-on`}>
+              마지막 교체일 (모르면 비워 두세요)
+            </Label>
+            <Input
+              id={`${idPrefix}-last-on`}
+              type="date"
+              max={today}
+              value={draft.lastReplacedOn}
+              onChange={(e) => set({ lastReplacedOn: e.target.value })}
+            />
+          </div>
+          <div className="grid gap-1">
+            <Label htmlFor={`${idPrefix}-last-km`}>
+              마지막 교체 주행거리 (km)
+            </Label>
+            <Input
+              id={`${idPrefix}-last-km`}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              className="w-40"
+              value={draft.lastReplacedKm}
+              onChange={(e) => set({ lastReplacedKm: e.target.value })}
+            />
+          </div>
         </div>
-        <div className="grid gap-1">
-          <Label htmlFor={`${idPrefix}-last-km`}>마지막 교체 주행거리 (km)</Label>
-          <Input
-            id={`${idPrefix}-last-km`}
-            type="number"
-            inputMode="numeric"
-            min={0}
-            className="w-40"
-            value={draft.lastReplacedKm}
-            onChange={(e) => set({ lastReplacedKm: e.target.value })}
-          />
-        </div>
-      </div>
+      )}
 
       <div className="flex gap-2">
         <Button type="submit" disabled={disabled || !draft.name.trim()}>
@@ -538,7 +554,8 @@ function VehicleItemRow({
 }) {
   const [editing, setEditing] = useState(false);
   const due = vehicleItemDue(item, mileage, today);
-  const hasRecord = item.lastReplacedOn !== null || item.lastReplacedKm !== null;
+  const hasRecord =
+    item.lastReplacedOn !== null || item.lastReplacedKm !== null;
 
   if (editing) {
     return (
@@ -549,11 +566,12 @@ function VehicleItemRow({
           today={today}
           disabled={disabled}
           submitLabel="저장"
+          showLast={false}
           onCancel={() => setEditing(false)}
           onSubmit={(input) =>
             run(
               () => updateVehicleItem(item.id, input),
-              () => setEditing(false)
+              () => setEditing(false),
             )
           }
         />
@@ -563,7 +581,8 @@ function VehicleItemRow({
 
   // 계산할 수 있는 기준이 하나도 없으면 한 줄로 입력을 안내하고,
   // 한 기준만 계산되면 계산되지 않는 기준만 따로 알린다.
-  const nothingToShow = !due.km && !due.date && (due.kmMissing || due.dateMissing);
+  const nothingToShow =
+    !due.km && !due.date && (due.kmMissing || due.dateMissing);
 
   return (
     <li className="flex flex-col gap-3 rounded-xl border p-3">
@@ -571,7 +590,8 @@ function VehicleItemRow({
         <div className="flex min-w-0 flex-col gap-1">
           <span className="font-medium break-words">{item.name}</span>
           <span className="text-sm text-muted-foreground">
-            {item.lastChangedByName} · {formatter.format(new Date(item.lastChangedAt))}
+            {item.lastChangedByName} ·{" "}
+            {formatter.format(new Date(item.lastChangedAt))}
           </span>
           <div className="flex flex-col gap-1 text-sm text-muted-foreground">
             {due.km && (
@@ -583,7 +603,11 @@ function VehicleItemRow({
                     : ` (${km(-due.km.remaining)} 지남)`}
                 </span>
                 {due.km.state && (
-                  <Badge variant={due.km.state === "overdue" ? "destructive" : "outline"}>
+                  <Badge
+                    variant={
+                      due.km.state === "overdue" ? "destructive" : "outline"
+                    }
+                  >
                     {DUE_LABEL[due.km.state]}
                   </Badge>
                 )}
@@ -593,7 +617,11 @@ function VehicleItemRow({
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span>다음 교체 {formatDay(due.date.due, today)}</span>
                 {due.date.state && (
-                  <Badge variant={due.date.state === "overdue" ? "destructive" : "outline"}>
+                  <Badge
+                    variant={
+                      due.date.state === "overdue" ? "destructive" : "outline"
+                    }
+                  >
                     {DUE_LABEL[due.date.state]}
                   </Badge>
                 )}
@@ -612,7 +640,9 @@ function VehicleItemRow({
                 마지막 교체{" "}
                 {[
                   item.lastReplacedKm !== null ? km(item.lastReplacedKm) : null,
-                  item.lastReplacedOn ? formatDay(item.lastReplacedOn, today) : null,
+                  item.lastReplacedOn
+                    ? formatDay(item.lastReplacedOn, today)
+                    : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -621,7 +651,9 @@ function VehicleItemRow({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <Badge variant={BADGE_VARIANT[item.status]}>{STATUS_LABEL[item.status]}</Badge>
+          <Badge variant={BADGE_VARIANT[item.status]}>
+            {STATUS_LABEL[item.status]}
+          </Badge>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -649,7 +681,12 @@ function VehicleItemRow({
           </Button>
         ))}
         {item.cycleKm !== null ? (
-          <ReplaceDialog item={item} mileage={mileage} disabled={disabled} run={run} />
+          <ReplaceDialog
+            item={item}
+            mileage={mileage}
+            disabled={disabled}
+            run={run}
+          />
         ) : (
           <Button
             variant="outline"
@@ -661,6 +698,14 @@ function VehicleItemRow({
           </Button>
         )}
       </div>
+      <ReplacementHistory
+        owner={{ kind: "vehicle", id: item.id }}
+        records={item.records}
+        withKm
+        today={today}
+        disabled={disabled}
+        run={run}
+      />
     </li>
   );
 }

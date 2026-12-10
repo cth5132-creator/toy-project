@@ -5,6 +5,7 @@ import { SupplyList } from "@/components/supply-list";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { createClient } from "@/lib/supabase/server";
 import { todayInSeoul } from "@/lib/replacement";
+import { groupRecords, RECORD_COLUMNS } from "@/lib/replacement-history";
 import { sortSupplies, toSupply } from "@/lib/supplies";
 
 export default async function Home() {
@@ -14,7 +15,7 @@ export default async function Home() {
   const userId = data?.claims.sub;
   if (!userId) redirect("/auth/login");
 
-  const [{ data: profile }, { data: rows, error }] = await Promise.all([
+  const [{ data: profile }, { data: rows, error }, recordsResult] = await Promise.all([
     supabase
       .from("profiles")
       .select("display_name")
@@ -25,9 +26,14 @@ export default async function Home() {
       .select(
         "id, name, status, last_changed_by_name, last_changed_at, cycle_value, cycle_unit, last_replaced_on"
       ),
+    supabase
+      .from("replacement_records")
+      .select(RECORD_COLUMNS)
+      .not("supply_id", "is", null),
   ]);
 
   const today = todayInSeoul();
+  const records = groupRecords(recordsResult.data ?? []);
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-8">
@@ -36,7 +42,7 @@ export default async function Home() {
         displayName={profile?.display_name || "이름 없음"}
       />
 
-      {error ? (
+      {error || recordsResult.error ? (
         <Alert variant="destructive">
           <AlertTitle>목록을 불러오지 못했습니다</AlertTitle>
           <AlertDescription>
@@ -45,7 +51,10 @@ export default async function Home() {
         </Alert>
       ) : (
         <SupplyList
-          supplies={sortSupplies((rows ?? []).map(toSupply), today)}
+          supplies={sortSupplies(
+            (rows ?? []).map((row) => toSupply(row, records.get(row.id))),
+            today
+          )}
           today={today}
         />
       )}
