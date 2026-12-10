@@ -47,22 +47,22 @@ import {
   type SupplyStatus,
 } from "@/lib/supplies";
 
-type Run = (action: () => Promise<ActionResult>, onDone?: () => void) => void;
+export type Run = (action: () => Promise<ActionResult>, onDone?: () => void) => void;
 
-const STATUS_ACTIONS: { status: SupplyStatus; label: string }[] = [
+export const STATUS_ACTIONS: { status: SupplyStatus; label: string }[] = [
   { status: "order_needed", label: "주문 필요" },
   { status: "ordered", label: "주문 완료" },
   // 실수 복구용. 교체 완료와 달리 마지막 교체일을 바꾸지 않는다.
   { status: "sufficient", label: "충분함으로" },
 ];
 
-const BADGE_VARIANT: Record<SupplyStatus, "destructive" | "default" | "secondary"> = {
+export const BADGE_VARIANT: Record<SupplyStatus, "destructive" | "default" | "secondary"> = {
   order_needed: "destructive",
   ordered: "default",
   sufficient: "secondary",
 };
 
-const formatter = new Intl.DateTimeFormat("ko-KR", {
+export const formatter = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   month: "long",
   day: "numeric",
@@ -71,7 +71,7 @@ const formatter = new Intl.DateTimeFormat("ko-KR", {
 });
 
 // "YYYY-MM-DD"를 "3월 10일"로. 올해가 아니면 연도를 붙인다.
-function formatDay(date: string, today: string) {
+export function formatDay(date: string, today: string) {
   const [y, m, d] = date.split("-").map(Number);
   const prefix = date.slice(0, 4) === today.slice(0, 4) ? "" : `${y}년 `;
   return `${prefix}${m}월 ${d}일`;
@@ -420,11 +420,15 @@ function SupplyItem({
   );
 }
 
-function DeleteButton({
+export function DeleteButton({
   name,
+  kind = "항목을",
+  warning = "",
   onDelete,
 }: {
   name: string;
+  kind?: string;
+  warning?: string;
   onDelete: () => void;
 }) {
   return (
@@ -438,9 +442,12 @@ function DeleteButton({
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>“{name}” 항목을 삭제할까요?</AlertDialogTitle>
+          <AlertDialogTitle>
+            “{name}” {kind} 삭제할까요?
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            삭제하면 되돌릴 수 없습니다. 배우자의 목록에서도 함께 사라집니다.
+            삭제하면 되돌릴 수 없습니다. {warning}배우자의 목록에서도 함께
+            사라집니다.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

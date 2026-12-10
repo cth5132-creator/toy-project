@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { LogoutButton } from "@/components/logout-button";
+import { AppHeader } from "@/components/app-header";
 import { SupplyList } from "@/components/supply-list";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { createClient } from "@/lib/supabase/server";
@@ -31,17 +31,10 @@ export default async function Home() {
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-8">
-      <header className="flex items-center justify-between gap-4">
-        <div className="flex flex-col">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">
-            갈 때 됐다
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            집 소모품 · {profile?.display_name || "이름 없음"} 님
-          </p>
-        </div>
-        <LogoutButton />
-      </header>
+      <AppHeader
+        section="집 소모품"
+        displayName={profile?.display_name || "이름 없음"}
+      />
 
       {error ? (
         <Alert variant="destructive">

@@ -1,0 +1,55 @@
+import { redirect } from "next/navigation";
+
+import { AppHeader } from "@/components/app-header";
+import { VehicleList } from "@/components/vehicle-list";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { todayInSeoul } from "@/lib/replacement";
+import { createClient } from "@/lib/supabase/server";
+import { toVehicle } from "@/lib/vehicles";
+
+export default async function VehiclesPage() {
+  const supabase = await createClient();
+
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims.sub;
+  if (!userId) redirect("/auth/login");
+
+  const [{ data: profile }, vehiclesResult, itemsResult] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("display_name")
+      .eq("id", userId)
+      .maybeSingle(),
+    supabase
+      .from("vehicles")
+      .select("id, name, mileage, mileage_updated_by_name, mileage_updated_at")
+      .order("created_at"),
+    supabase
+      .from("vehicle_items")
+      .select(
+        "id, vehicle_id, name, status, last_changed_by_name, last_changed_at, cycle_km, cycle_value, cycle_unit, last_replaced_on, last_replaced_km"
+      ),
+  ]);
+
+  const failed = vehiclesResult.error || itemsResult.error;
+  const items = itemsResult.data ?? [];
+  const vehicles = (vehiclesResult.data ?? []).map((row) => toVehicle(row, items));
+
+  return (
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-8">
+      <AppHeader
+        section="차량"
+        displayName={profile?.display_name || "이름 없음"}
+      />
+
+      {failed ? (
+        <Alert variant="destructive">
+          <AlertTitle>차량 목록을 불러오지 못했습니다</AlertTitle>
+          <AlertDescription>잠시 뒤 화면을 새로 고쳐 주세요.</AlertDescription>
+        </Alert>
+      ) : (
+        <VehicleList vehicles={vehicles} today={todayInSeoul()} />
+      )}
+    </main>
+  );
+}
