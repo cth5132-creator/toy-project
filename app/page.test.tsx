@@ -94,6 +94,9 @@ test("급한 상태 순으로 항목과 마지막 변경을 보여준다", async
   expect(
     items[0].querySelector("button:disabled")
   ).toHaveTextContent("주문 필요");
+  // 이미 충분함인 항목은 "충분함으로"를 누를 수 없고, 주문 필요 항목은 누를 수 있다(인수 기준 15).
+  expect(screen.getAllByRole("button", { name: "충분함으로" })[1]).toBeDisabled();
+  expect(screen.getAllByRole("button", { name: "충분함으로" })[0]).toBeEnabled();
   // 날짜 정보가 없는 항목에는 교체 주기 관련 표시가 없다(인수 기준 7).
   expect(items[1]).not.toHaveTextContent("교체 임박");
   expect(items[1]).not.toHaveTextContent("마지막 교체");

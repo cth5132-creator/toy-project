@@ -52,6 +52,8 @@ type Run = (action: () => Promise<ActionResult>, onDone?: () => void) => void;
 const STATUS_ACTIONS: { status: SupplyStatus; label: string }[] = [
   { status: "order_needed", label: "주문 필요" },
   { status: "ordered", label: "주문 완료" },
+  // 실수 복구용. 교체 완료와 달리 마지막 교체일을 바꾸지 않는다.
+  { status: "sufficient", label: "충분함으로" },
 ];
 
 const BADGE_VARIANT: Record<SupplyStatus, "destructive" | "default" | "secondary"> = {
