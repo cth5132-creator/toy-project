@@ -4,5 +4,6 @@
 
 - [ui-composition](ui-composition.md) — Read when choosing UI components, page composition, visual tokens, or custom interface boundaries.
 - [status-transitions](status-transitions.md) — Read when changing how a supply item's status changes or whether anything changes it automatically.
+- [vehicle-due-criteria](vehicle-due-criteria.md) — Read when changing how vehicle items decide replacement timing (mileage and date), how mileage is recorded, or how a vehicle's default items start.
 - [shared-list-auth](shared-list-auth.md) — Read when changing login, user identity, who can see the shared list, or Supabase auth setup.
 - [dependency-versions](dependency-versions.md) — Read when upgrading dependencies, pinning versions, or wondering why TypeScript stays on 6.x.
