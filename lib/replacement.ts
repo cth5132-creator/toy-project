@@ -7,7 +7,7 @@ export const UNIT_LABEL: Record<CycleUnit, string> = {
   month: "개월",
 };
 
-const UNITS = Object.keys(UNIT_LABEL) as CycleUnit[];
+export const UNITS = Object.keys(UNIT_LABEL) as CycleUnit[];
 const SOON_DAYS = 7;
 
 // "YYYY-MM-DD" 날짜 문자열만 다룬다. 시간대가 끼어들지 않게 UTC 자정으로 계산한다.
@@ -20,7 +20,7 @@ function format(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-function isRealDate(date: string): boolean {
+export function isRealDate(date: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && format(parse(date)) === date;
 }
 

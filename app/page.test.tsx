@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => "/",
 }));
 
 vi.mock("@/lib/supabase/client", () => ({ createClient: vi.fn() }));
@@ -55,6 +56,20 @@ test("항목이 없으면 빈 상태 안내를 보여준다", async () => {
   expect(screen.getByText(/민수 님/)).toBeInTheDocument();
   expect(screen.getByText("아직 항목이 없습니다")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "로그아웃" })).toBeInTheDocument();
+});
+
+test("집 탭이 선택되어 있고 차량 탭으로 가는 링크가 있다 (인수 기준 1)", async () => {
+  state.suppliesResult = { data: [], error: null };
+  render(await Home());
+
+  expect(screen.getByRole("tab", { name: "집" })).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
+  expect(screen.getByRole("tab", { name: "차량" })).toHaveAttribute(
+    "href",
+    "/vehicles"
+  );
 });
 
 test("급한 상태 순으로 항목과 마지막 변경을 보여준다", async () => {
