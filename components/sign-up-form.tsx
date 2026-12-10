@@ -52,6 +52,11 @@ export function SignUpForm({
       return;
     }
 
+    if (!displayName.trim()) {
+      setError("표시 이름을 입력해 주세요.");
+      return;
+    }
+
     setIsLoading(true);
     const supabase = createClient();
     const { data, error } = await supabase.auth.signUp({
