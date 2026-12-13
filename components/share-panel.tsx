@@ -9,6 +9,7 @@ import {
   leaveShare,
   removeMember,
   sendShareRequest,
+  transferOwner,
 } from "@/app/share-actions";
 import type { ActionResult } from "@/app/actions";
 import {
@@ -79,12 +80,15 @@ export function SharePanel({
                         <span className="text-muted-foreground"> (나)</span>
                       )}
                     </span>
-                    <span className="flex items-center gap-2">
+                    <span className="flex flex-wrap items-center justify-end gap-x-2">
                       <Badge variant={member.role === "owner" ? "default" : "outline"}>
                         {member.role === "owner" ? "오너" : "게스트"}
                       </Badge>
                       {isOwner && !member.isMe && (
-                        <RemoveButton member={member} disabled={isPending} />
+                        <>
+                          <TransferButton member={member} disabled={isPending} />
+                          <RemoveButton member={member} disabled={isPending} />
+                        </>
                       )}
                     </span>
                   </CardContent>
@@ -356,6 +360,32 @@ function RemoveButton({ member, disabled }: { member: ListMember; disabled: bool
       }
       confirmLabel="내보내기"
       action={() => removeMember(member.userId)}
+    />
+  );
+}
+
+function TransferButton({ member, disabled }: { member: ListMember; disabled: boolean }) {
+  return (
+    <ConfirmDialog
+      trigger={
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={disabled}
+          aria-label={`${member.displayName} 오너 넘기기`}
+        >
+          오너 넘기기
+        </Button>
+      }
+      title={`${member.displayName}님에게 오너를 넘길까요?`}
+      description={
+        <>
+          나는 게스트가 되어 계속 같이 씁니다. 이제 {member.displayName}님만 사람을
+          초대하고 내보낼 수 있습니다. 내가 보낸 대기 중인 공유 요청은 사라집니다.
+        </>
+      }
+      confirmLabel="넘기기"
+      action={() => transferOwner(member.userId)}
     />
   );
 }

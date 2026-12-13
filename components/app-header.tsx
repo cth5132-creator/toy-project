@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { AppNav } from "@/components/app-nav";
 import { LogoutButton } from "@/components/logout-button";
-import { RemovedNotice } from "@/components/removed-notice";
+import { OwnerNotice, RemovedNotice } from "@/components/removed-notice";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import type { DueCounts } from "@/lib/due-counts";
@@ -50,6 +50,7 @@ export function AppHeader({
         </div>
       </div>
       {share.removedBy && <RemovedNotice removedBy={share.removedBy} />}
+      {share.ownerFrom && <OwnerNotice from={share.ownerFrom} />}
       <AppNav dueCounts={dueCounts} />
     </header>
   );

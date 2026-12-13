@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   members: { data: [] as unknown[], error: null },
   requests: { data: [] as unknown[], error: null },
   notice: { data: null as { removed_by_name: string } | null, error: null },
+  ownerNotice: { data: null as { from_name: string } | null, error: null },
 }));
 
 vi.mock("next/navigation", () => ({
@@ -57,6 +58,9 @@ vi.mock("@/lib/supabase/server", () => ({
         if (table === "share_notices") {
           return { maybeSingle: async () => state.notice };
         }
+        if (table === "owner_notices") {
+          return { maybeSingle: async () => state.ownerNotice };
+        }
         if (table === "profiles") {
           return {
             eq: () => ({
@@ -86,6 +90,7 @@ beforeEach(() => {
   state.members = { data: [{ user_id: "u", display_name: "민수", role: "owner", is_me: true }], error: null };
   state.requests = { data: [], error: null };
   state.notice = { data: null, error: null };
+  state.ownerNotice = { data: null, error: null };
 });
 
 test("항목이 없으면 빈 상태 안내를 보여준다", async () => {
@@ -457,6 +462,23 @@ test("내보내진 사람에게는 누가 내보냈는지 안내가 보인다 (s
 test("안내를 읽지 못해도 화면은 그대로 보인다", async () => {
   state.suppliesResult = { data: [], error: null };
   state.notice = { data: null, error: { message: "x" } as never };
+  render(await Home());
+
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  expect(screen.getByText("아직 항목이 없습니다")).toBeInTheDocument();
+});
+
+test("오너를 넘겨받은 사람에게는 누가 넘겼는지 안내가 보인다 (sharing-owner-transfer 인수 기준 7)", async () => {
+  state.suppliesResult = { data: [], error: null };
+  state.ownerNotice = { data: { from_name: "채은" }, error: null };
+  render(await Home());
+
+  expect(screen.getByRole("status")).toHaveTextContent("채은님이 오너를 넘겼습니다");
+});
+
+test("오너 안내를 읽지 못해도 화면은 그대로 보인다", async () => {
+  state.suppliesResult = { data: [], error: null };
+  state.ownerNotice = { data: null, error: { message: "x" } as never };
   render(await Home());
 
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
