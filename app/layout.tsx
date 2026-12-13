@@ -19,7 +19,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "갈 때 됐다",
-  description: "부부가 집과 차량의 소모품 상태를 함께 보는 앱",
+  description: "집과 차량의 소모품 상태와 교체 시기를 혼자 또는 같이 쓰는 사람들과 보는 앱",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

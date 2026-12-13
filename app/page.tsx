@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { loadDueCounts, SUPPLY_COLUMNS } from "@/lib/due-counts";
 import { todayInSeoul } from "@/lib/replacement";
 import { groupRecords, RECORD_COLUMNS } from "@/lib/replacement-history";
+import { loadShareSummary } from "@/lib/share-summary";
 import { sortSupplies, toSupply } from "@/lib/supplies";
 
 export default async function Home() {
@@ -18,20 +19,26 @@ export default async function Home() {
 
   const today = todayInSeoul();
 
-  const [{ data: profile }, { data: rows, error }, recordsResult, dueCounts] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("display_name")
-        .eq("id", userId)
-        .maybeSingle(),
-      supabase.from("supplies").select(SUPPLY_COLUMNS),
-      supabase
-        .from("replacement_records")
-        .select(RECORD_COLUMNS)
-        .not("supply_id", "is", null),
-      loadDueCounts(supabase, today),
-    ]);
+  const [
+    { data: profile },
+    { data: rows, error },
+    recordsResult,
+    dueCounts,
+    share,
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("display_name")
+      .eq("id", userId)
+      .maybeSingle(),
+    supabase.from("supplies").select(SUPPLY_COLUMNS),
+    supabase
+      .from("replacement_records")
+      .select(RECORD_COLUMNS)
+      .not("supply_id", "is", null),
+    loadDueCounts(supabase, today),
+    loadShareSummary(supabase, userId),
+  ]);
 
   const records = groupRecords(recordsResult.data ?? []);
 
@@ -41,6 +48,7 @@ export default async function Home() {
         section="집 소모품"
         displayName={profile?.display_name || "이름 없음"}
         dueCounts={dueCounts}
+        share={share}
       />
 
       {error || recordsResult.error ? (

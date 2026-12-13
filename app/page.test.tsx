@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   },
   vehiclesResult: { data: [] as unknown[], error: null },
   vehicleItemsResult: { data: [] as unknown[], error: null },
+  members: { data: [] as unknown[], error: null },
+  requests: { data: [] as unknown[], error: null },
 }));
 
 vi.mock("next/navigation", () => ({
@@ -47,8 +49,10 @@ vi.mock("@/lib/supabase/server", () => ({
     auth: {
       getClaims: async () => ({ data: { claims: { sub: "user-1" } } }),
     },
+    rpc: async () => state.members,
     from: (table: string) => ({
       select: () => {
+        if (table === "share_requests") return Promise.resolve(state.requests);
         if (table === "profiles") {
           return {
             eq: () => ({
@@ -75,6 +79,8 @@ beforeEach(() => {
   state.recordsResult = { data: [], error: null };
   state.vehiclesResult = { data: [], error: null };
   state.vehicleItemsResult = { data: [], error: null };
+  state.members = { data: [{ display_name: "민수", role: "owner", is_me: true }], error: null };
+  state.requests = { data: [], error: null };
 });
 
 test("항목이 없으면 빈 상태 안내를 보여준다", async () => {
@@ -399,4 +405,38 @@ test("다가온 집 항목의 카드만 강조하고 지남이 임박과 다르�
     "수건",
     "치약",
   ]);
+});
+
+test("공유 중이면 헤더에 사람 수가 붙고 공유 화면으로 갈 수 있다 (sharing-lists 인수 기준 16)", async () => {
+  state.suppliesResult = { data: [], error: null };
+  state.members = {
+    data: [
+      { display_name: "민수", role: "owner", is_me: true },
+      { display_name: "채은", role: "guest", is_me: false },
+    ],
+    error: null,
+  };
+  render(await Home());
+
+  expect(screen.getByText(/2명이 공유 중/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "공유" })).toHaveAttribute("href", "/share");
+});
+
+test("받은 공유 요청이 있으면 헤더 링크에 건수가 붙는다 (sharing-lists 인수 기준 7)", async () => {
+  state.suppliesResult = { data: [], error: null };
+  state.requests = {
+    data: [
+      {
+        id: "r1",
+        email: "me@t.test",
+        requested_by: "other",
+        requested_by_name: "지수",
+        requested_by_email: "jisu@t.test",
+      },
+    ],
+    error: null,
+  };
+  render(await Home());
+
+  expect(screen.getByRole("link", { name: /공유.*받은 요청 1건/ })).toBeInTheDocument();
 });

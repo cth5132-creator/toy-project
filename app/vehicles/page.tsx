@@ -10,6 +10,7 @@ import {
 } from "@/lib/due-counts";
 import { todayInSeoul } from "@/lib/replacement";
 import { groupRecords, RECORD_COLUMNS } from "@/lib/replacement-history";
+import { loadShareSummary } from "@/lib/share-summary";
 import { createClient } from "@/lib/supabase/server";
 import { toVehicle } from "@/lib/vehicles";
 
@@ -28,6 +29,7 @@ export default async function VehiclesPage() {
     itemsResult,
     recordsResult,
     dueCounts,
+    share,
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -41,6 +43,7 @@ export default async function VehiclesPage() {
       .select(RECORD_COLUMNS)
       .not("vehicle_item_id", "is", null),
     loadDueCounts(supabase, today),
+    loadShareSummary(supabase, userId),
   ]);
 
   const failed =
@@ -57,6 +60,7 @@ export default async function VehiclesPage() {
         section="차량"
         displayName={profile?.display_name || "이름 없음"}
         dueCounts={dueCounts}
+        share={share}
       />
 
       {failed ? (

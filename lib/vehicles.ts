@@ -13,7 +13,7 @@ import type { SupplyStatus } from "@/lib/supplies";
 export const SOON_KM = 1000;
 export const MAX_MILEAGE = 9_999_999;
 export const MAX_CYCLE_KM = 999_999;
-export const MAX_VEHICLES = 2;
+export const MAX_VEHICLES = 5;
 
 export type VehicleItem = {
   id: string;

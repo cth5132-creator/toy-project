@@ -8,6 +8,8 @@ const state = vi.hoisted(() => ({
   items: { data: [] as unknown[] | null, error: null as { message: string } | null },
   records: { data: [] as unknown[] | null, error: null as { message: string } | null },
   supplies: { data: [] as unknown[], error: null },
+  members: { data: [] as unknown[], error: null },
+  requests: { data: [] as unknown[], error: null },
 }));
 
 vi.mock("next/navigation", () => ({
@@ -45,8 +47,10 @@ vi.mock("@/lib/supabase/server", () => ({
     auth: {
       getClaims: async () => ({ data: { claims: { sub: "user-1" } } }),
     },
+    rpc: async () => state.members,
     from: (table: string) => ({
       select: () => {
+        if (table === "share_requests") return Promise.resolve(state.requests);
         if (table === "profiles") {
           return {
             eq: () => ({
@@ -72,6 +76,8 @@ vi.mock("@/lib/supabase/server", () => ({
 beforeEach(() => {
   state.records = { data: [], error: null };
   state.supplies = { data: [], error: null };
+  state.members = { data: [{ display_name: "민수", role: "owner", is_me: true }], error: null };
+  state.requests = { data: [], error: null };
 });
 
 const vehicleRow = (id: string, name: string, mileage: number) => ({
@@ -196,16 +202,29 @@ test("주행거리 주기가 없으면 교체 완료는 바로 실행하는 버�
   expect(tireButton).toHaveAttribute("aria-haspopup", "dialog");
 });
 
-test("차량이 2대면 추가를 막고 이유를 알려 준다 (인수 기준 4)", async () => {
+test("차량이 5대면 추가를 막고 이유를 알려 준다 (sharing-lists 인수 기준 19)", async () => {
   state.vehicles = {
-    data: [vehicleRow("v1", "아반떼", 1000), vehicleRow("v2", "카니발", 2000)],
+    data: [1, 2, 3, 4, 5].map((n) => vehicleRow(`v${n}`, `차량${n}`, n * 1000)),
     error: null,
   };
   state.items = { data: [], error: null };
   render(await VehiclesPage());
 
   expect(screen.getByRole("button", { name: "차량 추가" })).toBeDisabled();
-  expect(screen.getByText(/2대까지 추가할 수 있습니다/)).toBeInTheDocument();
+  expect(screen.getByText(/5대까지 추가할 수 있습니다/)).toBeInTheDocument();
+});
+
+test("차량이 4대면 아직 추가할 수 있다 (sharing-lists 인수 기준 19)", async () => {
+  state.vehicles = {
+    data: [1, 2, 3, 4].map((n) => vehicleRow(`v${n}`, `차량${n}`, n * 1000)),
+    error: null,
+  };
+  state.items = { data: [], error: null };
+  render(await VehiclesPage());
+
+  fireEvent.change(screen.getByLabelText("새 차량 이름"), { target: { value: "다섯째" } });
+  expect(screen.getByRole("button", { name: "차량 추가" })).toBeEnabled();
+  expect(screen.queryByText(/5대까지 추가할 수 있습니다/)).not.toBeInTheDocument();
 });
 
 test("목록을 불러오지 못하면 오류 안내를 보여준다", async () => {
@@ -329,4 +348,21 @@ test("다가온 차량 항목만 강조하고 지남이 임박과 다르다 (due
   expect(dueOf("타이어")).toBe("soon");
   expect(dueOf("와이퍼")).toBeNull();
   expect(dueOf("배터리")).toBeNull();
+});
+
+test("차량 탭에서도 공유 링크와 공유 중 표시가 보인다 (sharing-lists 인수 기준 16)", async () => {
+  state.vehicles = { data: [], error: null };
+  state.items = { data: [], error: null };
+  state.members = {
+    data: [
+      { display_name: "민수", role: "owner", is_me: true },
+      { display_name: "채은", role: "guest", is_me: false },
+      { display_name: "지수", role: "guest", is_me: false },
+    ],
+    error: null,
+  };
+  render(await VehiclesPage());
+
+  expect(screen.getByText(/3명이 공유 중/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "공유" })).toHaveAttribute("href", "/share");
 });
