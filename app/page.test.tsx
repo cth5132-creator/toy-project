@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   vehicleItemsResult: { data: [] as unknown[], error: null },
   members: { data: [] as unknown[], error: null },
   requests: { data: [] as unknown[], error: null },
+  notice: { data: null as { removed_by_name: string } | null, error: null },
 }));
 
 vi.mock("next/navigation", () => ({
@@ -53,10 +54,13 @@ vi.mock("@/lib/supabase/server", () => ({
     from: (table: string) => ({
       select: () => {
         if (table === "share_requests") return Promise.resolve(state.requests);
+        if (table === "share_notices") {
+          return { maybeSingle: async () => state.notice };
+        }
         if (table === "profiles") {
           return {
             eq: () => ({
-              maybeSingle: async () => ({ data: { display_name: "민수" } }),
+              maybeSingle: async () => ({ data: { user_id: "u", display_name: "민수" } }),
             }),
           };
         }
@@ -79,8 +83,9 @@ beforeEach(() => {
   state.recordsResult = { data: [], error: null };
   state.vehiclesResult = { data: [], error: null };
   state.vehicleItemsResult = { data: [], error: null };
-  state.members = { data: [{ display_name: "민수", role: "owner", is_me: true }], error: null };
+  state.members = { data: [{ user_id: "u", display_name: "민수", role: "owner", is_me: true }], error: null };
   state.requests = { data: [], error: null };
+  state.notice = { data: null, error: null };
 });
 
 test("항목이 없으면 빈 상태 안내를 보여준다", async () => {
@@ -411,8 +416,8 @@ test("공유 중이면 헤더에 사람 수가 붙고 공유 화면으로 갈 �
   state.suppliesResult = { data: [], error: null };
   state.members = {
     data: [
-      { display_name: "민수", role: "owner", is_me: true },
-      { display_name: "채은", role: "guest", is_me: false },
+      { user_id: "u", display_name: "민수", role: "owner", is_me: true },
+      { user_id: "u", display_name: "채은", role: "guest", is_me: false },
     ],
     error: null,
   };
@@ -439,4 +444,21 @@ test("받은 공유 요청이 있으면 헤더 링크에 건수가 붙는다 (sh
   render(await Home());
 
   expect(screen.getByRole("link", { name: /공유.*받은 요청 1건/ })).toBeInTheDocument();
+});
+
+test("내보내진 사람에게는 누가 내보냈는지 안내가 보인다 (sharing-leave 인수 기준 6)", async () => {
+  state.suppliesResult = { data: [], error: null };
+  state.notice = { data: { removed_by_name: "채은" }, error: null };
+  render(await Home());
+
+  expect(screen.getByRole("status")).toHaveTextContent("채은님이 공유에서 내보냈습니다");
+});
+
+test("안내를 읽지 못해도 화면은 그대로 보인다", async () => {
+  state.suppliesResult = { data: [], error: null };
+  state.notice = { data: null, error: { message: "x" } as never };
+  render(await Home());
+
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  expect(screen.getByText("아직 항목이 없습니다")).toBeInTheDocument();
 });

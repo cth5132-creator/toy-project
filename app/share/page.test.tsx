@@ -6,6 +6,7 @@ import SharePage from "@/app/share/page";
 const state = vi.hoisted(() => ({
   members: { data: [] as unknown[] | null, error: null as { message: string } | null },
   requests: { data: [] as unknown[] | null, error: null as { message: string } | null },
+  notice: { data: null as { removed_by_name: string } | null, error: null },
   supplyCount: { count: 0 as number | null, error: null as { message: string } | null },
   vehicleCount: { count: 0 as number | null, error: null as { message: string } | null },
 }));
@@ -23,6 +24,9 @@ vi.mock("@/app/share-actions", () => ({
   cancelShareRequest: vi.fn(),
   acceptShareRequest: vi.fn(),
   declineShareRequest: vi.fn(),
+  leaveShare: vi.fn(),
+  removeMember: vi.fn(),
+  dismissRemovedNotice: vi.fn(),
 }));
 
 vi.mock("@/lib/replacement", async (importOriginal) => ({
@@ -46,6 +50,9 @@ vi.mock("@/lib/supabase/server", () => ({
           };
         }
         if (table === "share_requests") return Promise.resolve(state.requests);
+        if (table === "share_notices") {
+          return { maybeSingle: async () => state.notice };
+        }
         if (options?.head) {
           return Promise.resolve(table === "supplies" ? state.supplyCount : state.vehicleCount);
         }
@@ -57,6 +64,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 const member = (name: string, role: string, me: boolean) => ({
+  user_id: `u-${name}`,
   display_name: name,
   role,
   is_me: me,
@@ -65,6 +73,7 @@ const member = (name: string, role: string, me: boolean) => ({
 beforeEach(() => {
   state.members = { data: [member("민수", "owner", true)], error: null };
   state.requests = { data: [], error: null };
+  state.notice = { data: null, error: null };
   state.supplyCount = { count: 3, error: null };
   state.vehicleCount = { count: 1, error: null };
 });
@@ -147,4 +156,11 @@ test("공유 정보를 불러오지 못하면 오류 안내를 보여 준다", a
 
   expect(screen.getByText("공유 정보를 불러오지 못했습니다")).toBeInTheDocument();
   expect(screen.queryByLabelText("공유할 사람의 이메일")).not.toBeInTheDocument();
+});
+
+test("내보내졌다는 안내가 공유 화면에도 보인다 (sharing-leave 인수 기준 6)", async () => {
+  state.notice = { data: { removed_by_name: "채은" }, error: null };
+  render(await SharePage());
+
+  expect(screen.getByRole("status")).toHaveTextContent("채은님이 공유에서 내보냈습니다");
 });

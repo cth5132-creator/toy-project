@@ -1,11 +1,21 @@
 // 공유 요청과 구성원을 화면과 서버 동작에서 다루는 순수 함수들. 규칙은 docs/decisions/list-sharing.md를 따른다.
 
 export type ShareRole = "owner" | "guest";
-export type ListMember = { displayName: string; role: ShareRole; isMe: boolean };
+export type ListMember = {
+  userId: string;
+  displayName: string;
+  role: ShareRole;
+  isMe: boolean;
+};
 export type SentRequest = { id: string; email: string };
 export type ReceivedRequest = { id: string; requestedByName: string; requestedByEmail: string };
 
-export type MemberRow = { display_name: string; role: string; is_me: boolean };
+export type MemberRow = {
+  user_id: string;
+  display_name: string;
+  role: string;
+  is_me: boolean;
+};
 export type RequestRow = {
   id: string;
   email: string;
@@ -29,6 +39,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   not_owner: "공유 요청은 목록의 오너만 보낼 수 있습니다.",
   already_shared: "이미 다른 사람과 공유 중이라 수락할 수 없습니다.",
   request_not_found: "요청이 없거나 이미 처리되었습니다.",
+  not_guest: "게스트만 공유에서 나갈 수 있습니다.",
+  member_not_found: "이미 공유에서 나간 사람입니다.",
 };
 
 export function normalizeEmail(raw: string): string {
@@ -56,6 +68,7 @@ export function shareErrorMessage(message: string | undefined): string {
 
 export function toMember(row: MemberRow): ListMember {
   return {
+    userId: row.user_id,
     displayName: row.display_name,
     role: row.role === "owner" ? "owner" : "guest",
     isMe: row.is_me,

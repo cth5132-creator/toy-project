@@ -37,6 +37,34 @@ export async function declineShareRequest(id: string): Promise<ActionResult> {
   return {};
 }
 
+// 나가기와 내보내기는 보이는 목록을 바꾸므로 수락과 같이 모든 화면을 새로 읽게 한다.
+export async function leaveShare(): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("leave_list");
+  if (error) return { error: shareErrorMessage(error.message) };
+
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function removeMember(userId: string): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("remove_member", { p_user_id: userId });
+  if (error) return { error: shareErrorMessage(error.message) };
+
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function dismissRemovedNotice(): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("dismiss_removed_notice");
+  if (error) return { error: shareErrorMessage(error.message) };
+
+  revalidatePath("/", "layout");
+  return {};
+}
+
 // 수락하면 보이는 목록이 통째로 바뀌므로 모든 화면을 새로 읽게 한다.
 export async function acceptShareRequest(id: string): Promise<ActionResult> {
   const supabase = await createClient();

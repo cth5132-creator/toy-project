@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   supplies: { data: [] as unknown[], error: null },
   members: { data: [] as unknown[], error: null },
   requests: { data: [] as unknown[], error: null },
+  notice: { data: null as { removed_by_name: string } | null, error: null },
 }));
 
 vi.mock("next/navigation", () => ({
@@ -51,10 +52,13 @@ vi.mock("@/lib/supabase/server", () => ({
     from: (table: string) => ({
       select: () => {
         if (table === "share_requests") return Promise.resolve(state.requests);
+        if (table === "share_notices") {
+          return { maybeSingle: async () => state.notice };
+        }
         if (table === "profiles") {
           return {
             eq: () => ({
-              maybeSingle: async () => ({ data: { display_name: "민수" } }),
+              maybeSingle: async () => ({ data: { user_id: "u", display_name: "민수" } }),
             }),
           };
         }
@@ -76,8 +80,9 @@ vi.mock("@/lib/supabase/server", () => ({
 beforeEach(() => {
   state.records = { data: [], error: null };
   state.supplies = { data: [], error: null };
-  state.members = { data: [{ display_name: "민수", role: "owner", is_me: true }], error: null };
+  state.members = { data: [{ user_id: "u", display_name: "민수", role: "owner", is_me: true }], error: null };
   state.requests = { data: [], error: null };
+  state.notice = { data: null, error: null };
 });
 
 const vehicleRow = (id: string, name: string, mileage: number) => ({
@@ -355,9 +360,9 @@ test("차량 탭에서도 공유 링크와 공유 중 표시가 보인다 (shari
   state.items = { data: [], error: null };
   state.members = {
     data: [
-      { display_name: "민수", role: "owner", is_me: true },
-      { display_name: "채은", role: "guest", is_me: false },
-      { display_name: "지수", role: "guest", is_me: false },
+      { user_id: "u", display_name: "민수", role: "owner", is_me: true },
+      { user_id: "u", display_name: "채은", role: "guest", is_me: false },
+      { user_id: "u", display_name: "지수", role: "guest", is_me: false },
     ],
     error: null,
   };

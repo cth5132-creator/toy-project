@@ -23,6 +23,7 @@ export default async function SharePage() {
     { data: profile },
     membersResult,
     requestsResult,
+    noticeResult,
     suppliesCount,
     vehiclesCount,
     dueCounts,
@@ -34,6 +35,7 @@ export default async function SharePage() {
       .maybeSingle(),
     supabase.rpc("list_member_names"),
     supabase.from("share_requests").select(REQUEST_COLUMNS),
+    supabase.from("share_notices").select("removed_by_name").maybeSingle(),
     supabase.from("supplies").select("id", { count: "exact", head: true }),
     supabase.from("vehicles").select("id", { count: "exact", head: true }),
     loadDueCounts(supabase, todayInSeoul()),
@@ -59,6 +61,7 @@ export default async function SharePage() {
         share={{
           members: membersResult.error ? null : members.length,
           incoming: requestsResult.error ? null : received.length,
+          removedBy: noticeResult.error ? null : (noticeResult.data?.removed_by_name ?? null),
         }}
       />
 

@@ -4,6 +4,9 @@ import {
   acceptShareRequest,
   cancelShareRequest,
   declineShareRequest,
+  dismissRemovedNotice,
+  leaveShare,
+  removeMember,
   sendShareRequest,
 } from "@/app/share-actions";
 
@@ -77,4 +80,42 @@ test("이미 공유 중이어서 수락이 거절되면 이유를 안내한다 (
     error: "이미 다른 사람과 공유 중이라 수락할 수 없습니다.",
   });
   expect(state.revalidatePath).not.toHaveBeenCalled();
+});
+
+test("나가면 모든 화면의 목록을 새로 읽게 한다 (sharing-leave 인수 기준 1)", async () => {
+  expect(await leaveShare()).toEqual({});
+
+  expect(state.rpc).toHaveBeenCalledWith("leave_list");
+  expect(state.revalidatePath).toHaveBeenCalledWith("/", "layout");
+});
+
+test("게스트가 아니어서 나가기가 거절되면 이유를 안내한다 (sharing-leave 인수 기준 8)", async () => {
+  state.rpc.mockResolvedValue({ error: { message: "not_guest" } });
+
+  expect(await leaveShare()).toEqual({ error: "게스트만 공유에서 나갈 수 있습니다." });
+  expect(state.revalidatePath).not.toHaveBeenCalled();
+});
+
+test("오너는 고른 사람을 내보내고 모든 화면을 새로 읽게 한다 (sharing-leave 인수 기준 5)", async () => {
+  expect(await removeMember("u2")).toEqual({});
+
+  expect(state.rpc).toHaveBeenCalledWith("remove_member", { p_user_id: "u2" });
+  expect(state.revalidatePath).toHaveBeenCalledWith("/", "layout");
+});
+
+test("내보내기가 거절되면 이유를 안내한다 (sharing-leave 인수 기준 5)", async () => {
+  state.rpc.mockResolvedValue({ error: { message: "member_not_found" } });
+  expect(await removeMember("u2")).toEqual({ error: "이미 공유에서 나간 사람입니다." });
+
+  state.rpc.mockResolvedValue({ error: { message: "not_owner" } });
+  expect(await removeMember("u2")).toEqual({
+    error: "공유 요청은 목록의 오너만 보낼 수 있습니다.",
+  });
+});
+
+test("내보내졌다는 안내를 닫으면 안내를 지운다 (sharing-leave 인수 기준 6)", async () => {
+  expect(await dismissRemovedNotice()).toEqual({});
+
+  expect(state.rpc).toHaveBeenCalledWith("dismiss_removed_notice");
+  expect(state.revalidatePath).toHaveBeenCalledWith("/", "layout");
 });
