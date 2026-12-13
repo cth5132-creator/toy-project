@@ -9,14 +9,16 @@ const actions = vi.hoisted(() => ({
   cancelShareRequest: vi.fn(),
   acceptShareRequest: vi.fn(),
   declineShareRequest: vi.fn(),
+  leaveShare: vi.fn(),
+  removeMember: vi.fn(),
 }));
 
 vi.mock("@/app/share-actions", () => actions);
 
-const me: ListMember = { displayName: "민수", role: "owner", isMe: true };
-const chaeun: ListMember = { displayName: "채은", role: "guest", isMe: false };
-const guestMe: ListMember = { displayName: "채은", role: "guest", isMe: true };
-const owner: ListMember = { displayName: "민수", role: "owner", isMe: false };
+const me: ListMember = { userId: "u-me", displayName: "민수", role: "owner", isMe: true };
+const chaeun: ListMember = { userId: "u-chaeun", displayName: "채은", role: "guest", isMe: false };
+const guestMe: ListMember = { userId: "u-guest", displayName: "채은", role: "guest", isMe: true };
+const owner: ListMember = { userId: "u-owner", displayName: "민수", role: "owner", isMe: false };
 
 const request: ReceivedRequest = {
   id: "r1",
@@ -209,10 +211,110 @@ test("항목 수를 읽지 못해도 경고는 뜬다", () => {
 
 test("표시 이름이 같은 구성원이 여럿이어도 경고 없이 모두 보인다", () => {
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
-  const nameless: ListMember = { displayName: "이름 없음", role: "guest", isMe: false };
-  renderPanel({ members: [me, nameless, nameless] });
+  const nameless = (id: string): ListMember => ({
+    userId: id,
+    displayName: "이름 없음",
+    role: "guest",
+    isMe: false,
+  });
+  renderPanel({ members: [me, nameless("u1"), nameless("u2")] });
 
   expect(screen.getAllByRole("listitem")).toHaveLength(3);
   expect(error).not.toHaveBeenCalled();
   error.mockRestore();
+});
+
+test("오너는 게스트마다 내보내기 단추를 보고 자기와 오너에게는 없다 (sharing-leave 인수 기준 5, 8)", () => {
+  renderPanel({ members: [me, chaeun] });
+
+  expect(screen.getByRole("button", { name: "채은 내보내기" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "민수 내보내기" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "공유에서 나가기" })).not.toBeInTheDocument();
+});
+
+test("내보내기를 누르면 복사본을 가져가고 되돌릴 수 없다는 확인창이 먼저 뜬다 (sharing-leave 인수 기준 5, 11)", () => {
+  renderPanel({ members: [me, chaeun] });
+
+  fireEvent.click(screen.getByRole("button", { name: "채은 내보내기" }));
+
+  const dialog = screen.getByRole("alertdialog");
+  expect(dialog).toHaveTextContent("채은");
+  expect(dialog).toHaveTextContent("복사본");
+  expect(dialog).toHaveTextContent("서로 보이지 않습니다");
+  expect(dialog).toHaveTextContent("되돌릴 수 없습니다");
+  expect(actions.removeMember).not.toHaveBeenCalled();
+});
+
+test("내보내기를 확인하면 고른 사람을 내보낸다 (sharing-leave 인수 기준 5)", async () => {
+  renderPanel({ members: [me, chaeun] });
+
+  fireEvent.click(screen.getByRole("button", { name: "채은 내보내기" }));
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "내보내기" }));
+
+  await waitFor(() => expect(actions.removeMember).toHaveBeenCalledWith("u-chaeun"));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+});
+
+test("내보내기 확인창을 취소하면 아무것도 바뀌지 않는다", async () => {
+  renderPanel({ members: [me, chaeun] });
+
+  fireEvent.click(screen.getByRole("button", { name: "채은 내보내기" }));
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "취소" }));
+
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  expect(actions.removeMember).not.toHaveBeenCalled();
+});
+
+test("내보내기가 거절되면 확인창에 이유가 보인다", async () => {
+  actions.removeMember.mockResolvedValue({ error: "이미 공유에서 나간 사람입니다." });
+  renderPanel({ members: [me, chaeun] });
+
+  fireEvent.click(screen.getByRole("button", { name: "채은 내보내기" }));
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "내보내기" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("이미 공유에서 나간 사람입니다.");
+});
+
+test("게스트는 공유에서 나가기 단추를 보고 다른 사람을 내보낼 수는 없다 (sharing-leave 인수 기준 1, 5)", () => {
+  renderPanel({ members: [owner, guestMe] });
+
+  expect(screen.getByRole("button", { name: "공유에서 나가기" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /내보내기/ })).not.toBeInTheDocument();
+});
+
+test("나가기를 누르면 복사본이 내 목록이 되고 이후 변경은 서로 보이지 않는다는 확인창이 먼저 뜬다 (sharing-leave 인수 기준 1)", () => {
+  renderPanel({ members: [owner, guestMe] });
+
+  fireEvent.click(screen.getByRole("button", { name: "공유에서 나가기" }));
+
+  const dialog = screen.getByRole("alertdialog");
+  expect(dialog).toHaveTextContent("복사본이 내 목록이 되고");
+  expect(dialog).toHaveTextContent("서로 보이지 않습니다");
+  expect(dialog).toHaveTextContent("되돌릴 수 없습니다");
+  expect(actions.leaveShare).not.toHaveBeenCalled();
+});
+
+test("나가기를 확인하면 나간다 (sharing-leave 인수 기준 1)", async () => {
+  renderPanel({ members: [owner, guestMe] });
+
+  fireEvent.click(screen.getByRole("button", { name: "공유에서 나가기" }));
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "나가기" }));
+
+  await waitFor(() => expect(actions.leaveShare).toHaveBeenCalledTimes(1));
+});
+
+test("나가기 확인창을 취소하면 나가지 않는다 (sharing-leave 인수 기준 1)", async () => {
+  renderPanel({ members: [owner, guestMe] });
+
+  fireEvent.click(screen.getByRole("button", { name: "공유에서 나가기" }));
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "취소" }));
+
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  expect(actions.leaveShare).not.toHaveBeenCalled();
+});
+
+test("혼자 쓰는 오너에게는 나가기도 내보내기도 없다 (sharing-leave 인수 기준 7, 8)", () => {
+  renderPanel({ members: [me] });
+
+  expect(screen.queryByRole("button", { name: /내보내기|나가기/ })).not.toBeInTheDocument();
 });

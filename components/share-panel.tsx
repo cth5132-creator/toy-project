@@ -6,6 +6,8 @@ import {
   acceptShareRequest,
   cancelShareRequest,
   declineShareRequest,
+  leaveShare,
+  removeMember,
   sendShareRequest,
 } from "@/app/share-actions";
 import type { ActionResult } from "@/app/actions";
@@ -77,9 +79,14 @@ export function SharePanel({
                         <span className="text-muted-foreground"> (나)</span>
                       )}
                     </span>
-                    <Badge variant={member.role === "owner" ? "default" : "outline"}>
-                      {member.role === "owner" ? "오너" : "게스트"}
-                    </Badge>
+                    <span className="flex items-center gap-2">
+                      <Badge variant={member.role === "owner" ? "default" : "outline"}>
+                        {member.role === "owner" ? "오너" : "게스트"}
+                      </Badge>
+                      {isOwner && !member.isMe && (
+                        <RemoveButton member={member} disabled={isPending} />
+                      )}
+                    </span>
                   </CardContent>
                 </Card>
               </li>
@@ -87,6 +94,11 @@ export function SharePanel({
           </ul>
         ) : (
           <p className="text-sm text-muted-foreground">아직 혼자 쓰고 있습니다.</p>
+        )}
+        {shared && !isOwner && (
+          <div>
+            <LeaveButton disabled={isPending} />
+          </div>
         )}
       </section>
 
@@ -226,27 +238,29 @@ function SendForm({
   );
 }
 
-// 수락하면 내 목록이 사라지므로 확인창을 거친다. AlertDialogAction은 스스로 닫지 않아 열림 상태를 직접 쥔다.
-function AcceptButton({
-  request,
-  counts,
-  blocked,
-  disabled,
+// 되돌릴 수 없는 동작은 확인창을 거친다. AlertDialogAction은 스스로 닫지 않아 열림 상태를 직접 쥔다.
+// 실패 이유는 확인창 안에 보인다. 확인창이 열려 있는 동안 뒤의 화면은 가려지기 때문이다.
+function ConfirmDialog({
+  trigger,
+  title,
+  description,
+  confirmLabel,
+  action,
 }: {
-  request: ReceivedRequest;
-  counts: { supplies: number; vehicles: number } | null;
-  blocked: boolean;
-  disabled: boolean;
+  trigger: React.ReactElement;
+  title: string;
+  description: React.ReactNode;
+  confirmLabel: string;
+  action: () => Promise<ActionResult>;
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  // 실패 이유는 확인창 안에 보인다. 확인창이 열려 있는 동안 뒤의 화면은 가려지기 때문이다.
-  const accept = () => {
+  const confirm = () => {
     setError(null);
     startTransition(async () => {
-      const result = await acceptShareRequest(request.id);
+      const result = await action();
       if (result.error) setError(result.error);
       else setOpen(false);
     });
@@ -260,27 +274,11 @@ function AcceptButton({
         if (next) setError(null);
       }}
     >
-      <AlertDialogTrigger
-        render={
-          <Button
-            size="sm"
-            disabled={disabled || blocked}
-            aria-label={`${request.requestedByName} 요청 수락`}
-          />
-        }
-      >
-        수락
-      </AlertDialogTrigger>
+      <AlertDialogTrigger render={trigger} />
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>수락하면 내 목록이 사라집니다</AlertDialogTitle>
-          <AlertDialogDescription>
-            내 목록은 {request.requestedByName}님의 목록으로 합쳐지고, 지금 내
-            목록은 사라집니다.
-            {counts &&
-              ` 집 소모품 ${counts.supplies}개와 차량 ${counts.vehicles}대가 지워집니다.`}{" "}
-            되돌릴 수 없습니다.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         {error && (
           <p role="alert" className="text-sm text-destructive">
@@ -289,11 +287,91 @@ function AcceptButton({
         )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isPending}>취소</AlertDialogCancel>
-          <Button variant="destructive" disabled={isPending} onClick={accept}>
-            합치고 수락
+          <Button variant="destructive" disabled={isPending} onClick={confirm}>
+            {confirmLabel}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+function AcceptButton({
+  request,
+  counts,
+  blocked,
+  disabled,
+}: {
+  request: ReceivedRequest;
+  counts: { supplies: number; vehicles: number } | null;
+  blocked: boolean;
+  disabled: boolean;
+}) {
+  return (
+    <ConfirmDialog
+      trigger={
+        <Button
+          size="sm"
+          disabled={disabled || blocked}
+          aria-label={`${request.requestedByName} 요청 수락`}
+        >
+          수락
+        </Button>
+      }
+      title="수락하면 내 목록이 사라집니다"
+      description={
+        <>
+          내 목록은 {request.requestedByName}님의 목록으로 합쳐지고, 지금 내
+          목록은 사라집니다.
+          {counts &&
+            ` 집 소모품 ${counts.supplies}개와 차량 ${counts.vehicles}대가 지워집니다.`}{" "}
+          되돌릴 수 없습니다.
+        </>
+      }
+      confirmLabel="합치고 수락"
+      action={() => acceptShareRequest(request.id)}
+    />
+  );
+}
+
+function RemoveButton({ member, disabled }: { member: ListMember; disabled: boolean }) {
+  return (
+    <ConfirmDialog
+      trigger={
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={disabled}
+          aria-label={`${member.displayName} 내보내기`}
+        >
+          내보내기
+        </Button>
+      }
+      title={`${member.displayName}님을 내보낼까요?`}
+      description={
+        <>
+          {member.displayName}님은 지금 목록의 복사본을 가져가 자기 목록으로
+          씁니다. 이후 변경은 서로 보이지 않습니다. 되돌릴 수 없습니다.
+        </>
+      }
+      confirmLabel="내보내기"
+      action={() => removeMember(member.userId)}
+    />
+  );
+}
+
+function LeaveButton({ disabled }: { disabled: boolean }) {
+  return (
+    <ConfirmDialog
+      trigger={
+        <Button variant="outline" size="sm" disabled={disabled}>
+          공유에서 나가기
+        </Button>
+      }
+      title="공유에서 나갈까요?"
+      description="나가면 지금 목록의 복사본이 내 목록이 되고, 이후 변경은 서로 보이지 않습니다. 되돌릴 수 없습니다."
+      confirmLabel="나가기"
+      action={() => leaveShare()}
+    />
   );
 }

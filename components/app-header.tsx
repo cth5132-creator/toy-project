@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { AppNav } from "@/components/app-nav";
 import { LogoutButton } from "@/components/logout-button";
+import { RemovedNotice } from "@/components/removed-notice";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import type { DueCounts } from "@/lib/due-counts";
@@ -48,6 +49,7 @@ export function AppHeader({
           <LogoutButton />
         </div>
       </div>
+      {share.removedBy && <RemovedNotice removedBy={share.removedBy} />}
       <AppNav dueCounts={dueCounts} />
     </header>
   );

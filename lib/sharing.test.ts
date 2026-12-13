@@ -40,6 +40,8 @@ test.each([
   ["not_owner", "공유 요청은 목록의 오너만 보낼 수 있습니다."],
   ["already_shared", "이미 다른 사람과 공유 중이라 수락할 수 없습니다."],
   ["request_not_found", "요청이 없거나 이미 처리되었습니다."],
+  ["not_guest", "게스트만 공유에서 나갈 수 있습니다."],
+  ["member_not_found", "이미 공유에서 나간 사람입니다."],
 ])("데이터베이스 오류 %s는 안내 문구로 바꾼다", (code, message) => {
   expect(shareErrorMessage(`new row failed: ${code}`)).toBe(message);
 });
@@ -50,7 +52,8 @@ test("알 수 없는 오류는 일반 실패 문구를 쓴다", () => {
 });
 
 test("구성원 행을 화면용으로 바꾼다", () => {
-  expect(toMember({ display_name: "채은", role: "owner", is_me: false })).toEqual({
+  expect(toMember({ user_id: "u1", display_name: "채은", role: "owner", is_me: false })).toEqual({
+    userId: "u1",
     displayName: "채은",
     role: "owner",
     isMe: false,
@@ -58,8 +61,8 @@ test("구성원 행을 화면용으로 바꾼다", () => {
 });
 
 test("혼자 쓰면 공유 표시가 없고, 같이 쓰면 사람 수를 보여 준다 (인수 기준 16)", () => {
-  const me = { displayName: "민수", role: "owner" as const, isMe: true };
-  const other = { displayName: "채은", role: "guest" as const, isMe: false };
+  const me = { userId: "u1", displayName: "민수", role: "owner" as const, isMe: true };
+  const other = { userId: "u2", displayName: "채은", role: "guest" as const, isMe: false };
   expect(shareLabel([me])).toBeNull();
   expect(shareLabel([])).toBeNull();
   expect(shareLabel([me, other])).toBe("2명이 공유 중");
