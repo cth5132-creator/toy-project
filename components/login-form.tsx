@@ -105,6 +105,11 @@ export function LoginForm({
                 가입하기
               </Link>
             </div>
+            <div className="mt-2 text-center text-sm">
+              <Link href="/download" className="underline underline-offset-4">
+                앱으로 설치하기
+              </Link>
+            </div>
           </form>
         </CardContent>
       </Card>
