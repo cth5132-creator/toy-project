@@ -504,8 +504,8 @@ export function DeleteButton({
             “{name}” {kind} 삭제할까요?
           </AlertDialogTitle>
           <AlertDialogDescription>
-            삭제하면 되돌릴 수 없습니다. {warning}배우자의 목록에서도 함께
-            사라집니다.
+            삭제하면 되돌릴 수 없습니다. {warning}같이 쓰는 사람이 있으면 그
+            사람의 화면에서도 사라집니다.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
