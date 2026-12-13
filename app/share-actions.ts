@@ -56,6 +56,25 @@ export async function removeMember(userId: string): Promise<ActionResult> {
   return {};
 }
 
+// 넘기면 두 사람의 역할이 함께 바뀌므로 모든 화면을 새로 읽게 한다.
+export async function transferOwner(userId: string): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("transfer_owner", { p_user_id: userId });
+  if (error) return { error: shareErrorMessage(error.message) };
+
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function dismissOwnerNotice(): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("dismiss_owner_notice");
+  if (error) return { error: shareErrorMessage(error.message) };
+
+  revalidatePath("/", "layout");
+  return {};
+}
+
 export async function dismissRemovedNotice(): Promise<ActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("dismiss_removed_notice");

@@ -11,6 +11,7 @@ const actions = vi.hoisted(() => ({
   declineShareRequest: vi.fn(),
   leaveShare: vi.fn(),
   removeMember: vi.fn(),
+  transferOwner: vi.fn(),
 }));
 
 vi.mock("@/app/share-actions", () => actions);
@@ -317,4 +318,63 @@ test("혼자 쓰는 오너에게는 나가기도 내보내기도 없다 (sharing
   renderPanel({ members: [me] });
 
   expect(screen.queryByRole("button", { name: /내보내기|나가기/ })).not.toBeInTheDocument();
+});
+
+test("오너는 게스트마다 오너 넘기기 단추를 보고 자기와 오너에게는 없다 (sharing-owner-transfer 인수 기준 1)", () => {
+  renderPanel({ members: [me, chaeun] });
+
+  expect(screen.getByRole("button", { name: "채은 오너 넘기기" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "민수 오너 넘기기" })).not.toBeInTheDocument();
+});
+
+test("게스트와 혼자 쓰는 오너에게는 오너 넘기기가 없다 (sharing-owner-transfer 인수 기준 1)", () => {
+  const { unmount } = renderPanel({ members: [owner, guestMe] });
+  expect(screen.queryByRole("button", { name: /오너 넘기기/ })).not.toBeInTheDocument();
+  unmount();
+
+  renderPanel({ members: [me] });
+  expect(screen.queryByRole("button", { name: /오너 넘기기/ })).not.toBeInTheDocument();
+});
+
+test("오너 넘기기를 누르면 받을 사람과 결과를 알리는 확인창이 먼저 뜬다 (sharing-owner-transfer 인수 기준 2)", () => {
+  renderPanel({ members: [me, chaeun] });
+
+  fireEvent.click(screen.getByRole("button", { name: "채은 오너 넘기기" }));
+
+  const dialog = screen.getByRole("alertdialog");
+  expect(dialog).toHaveTextContent("채은");
+  expect(dialog).toHaveTextContent("게스트가 되어 계속 같이 씁니다");
+  expect(dialog).toHaveTextContent("초대하고 내보낼 수 있습니다");
+  expect(dialog).toHaveTextContent("대기 중인 공유 요청은 사라집니다");
+  expect(actions.transferOwner).not.toHaveBeenCalled();
+});
+
+test("넘기기를 확인하면 고른 사람에게 넘긴다 (sharing-owner-transfer 인수 기준 3)", async () => {
+  renderPanel({ members: [me, chaeun] });
+
+  fireEvent.click(screen.getByRole("button", { name: "채은 오너 넘기기" }));
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "넘기기" }));
+
+  await waitFor(() => expect(actions.transferOwner).toHaveBeenCalledWith("u-chaeun"));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+});
+
+test("넘기기 확인창을 취소하면 아무것도 바뀌지 않는다 (sharing-owner-transfer 인수 기준 2)", async () => {
+  renderPanel({ members: [me, chaeun] });
+
+  fireEvent.click(screen.getByRole("button", { name: "채은 오너 넘기기" }));
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "취소" }));
+
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  expect(actions.transferOwner).not.toHaveBeenCalled();
+});
+
+test("넘기기가 거절되면 확인창에 이유가 보인다 (sharing-owner-transfer 인수 기준 9)", async () => {
+  actions.transferOwner.mockResolvedValue({ error: "이미 공유에서 나간 사람입니다." });
+  renderPanel({ members: [me, chaeun] });
+
+  fireEvent.click(screen.getByRole("button", { name: "채은 오너 넘기기" }));
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "넘기기" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("이미 공유에서 나간 사람입니다.");
 });

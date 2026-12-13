@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   members: { data: [] as unknown[], error: null },
   requests: { data: [] as unknown[], error: null },
   notice: { data: null as { removed_by_name: string } | null, error: null },
+  ownerNotice: { data: null as { from_name: string } | null, error: null },
 }));
 
 vi.mock("next/navigation", () => ({
@@ -55,6 +56,9 @@ vi.mock("@/lib/supabase/server", () => ({
         if (table === "share_notices") {
           return { maybeSingle: async () => state.notice };
         }
+        if (table === "owner_notices") {
+          return { maybeSingle: async () => state.ownerNotice };
+        }
         if (table === "profiles") {
           return {
             eq: () => ({
@@ -83,6 +87,7 @@ beforeEach(() => {
   state.members = { data: [{ user_id: "u", display_name: "민수", role: "owner", is_me: true }], error: null };
   state.requests = { data: [], error: null };
   state.notice = { data: null, error: null };
+  state.ownerNotice = { data: null, error: null };
 });
 
 const vehicleRow = (id: string, name: string, mileage: number) => ({

@@ -4,10 +4,12 @@ import {
   acceptShareRequest,
   cancelShareRequest,
   declineShareRequest,
+  dismissOwnerNotice,
   dismissRemovedNotice,
   leaveShare,
   removeMember,
   sendShareRequest,
+  transferOwner,
 } from "@/app/share-actions";
 
 const state = vi.hoisted(() => ({
@@ -117,5 +119,30 @@ test("내보내졌다는 안내를 닫으면 안내를 지운다 (sharing-leave 
   expect(await dismissRemovedNotice()).toEqual({});
 
   expect(state.rpc).toHaveBeenCalledWith("dismiss_removed_notice");
+  expect(state.revalidatePath).toHaveBeenCalledWith("/", "layout");
+});
+
+test("오너는 고른 게스트에게 자리를 넘기고 모든 화면을 새로 읽게 한다 (sharing-owner-transfer 인수 기준 3)", async () => {
+  expect(await transferOwner("u2")).toEqual({});
+
+  expect(state.rpc).toHaveBeenCalledWith("transfer_owner", { p_user_id: "u2" });
+  expect(state.revalidatePath).toHaveBeenCalledWith("/", "layout");
+});
+
+test("넘기기가 거절되면 이유를 안내한다 (sharing-owner-transfer 인수 기준 9)", async () => {
+  state.rpc.mockResolvedValue({ error: { message: "member_not_found" } });
+  expect(await transferOwner("u2")).toEqual({ error: "이미 공유에서 나간 사람입니다." });
+
+  state.rpc.mockResolvedValue({ error: { message: "not_owner" } });
+  expect(await transferOwner("u2")).toEqual({
+    error: "공유 요청은 목록의 오너만 보낼 수 있습니다.",
+  });
+  expect(state.revalidatePath).not.toHaveBeenCalled();
+});
+
+test("오너를 넘겨받았다는 안내를 닫으면 안내를 지운다 (sharing-owner-transfer 인수 기준 7)", async () => {
+  expect(await dismissOwnerNotice()).toEqual({});
+
+  expect(state.rpc).toHaveBeenCalledWith("dismiss_owner_notice");
   expect(state.revalidatePath).toHaveBeenCalledWith("/", "layout");
 });

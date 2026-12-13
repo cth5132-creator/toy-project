@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   members: { data: [] as unknown[] | null, error: null as { message: string } | null },
   requests: { data: [] as unknown[] | null, error: null as { message: string } | null },
   notice: { data: null as { removed_by_name: string } | null, error: null },
+  ownerNotice: { data: null as { from_name: string } | null, error: null },
   supplyCount: { count: 0 as number | null, error: null as { message: string } | null },
   vehicleCount: { count: 0 as number | null, error: null as { message: string } | null },
 }));
@@ -27,6 +28,8 @@ vi.mock("@/app/share-actions", () => ({
   leaveShare: vi.fn(),
   removeMember: vi.fn(),
   dismissRemovedNotice: vi.fn(),
+  transferOwner: vi.fn(),
+  dismissOwnerNotice: vi.fn(),
 }));
 
 vi.mock("@/lib/replacement", async (importOriginal) => ({
@@ -53,6 +56,9 @@ vi.mock("@/lib/supabase/server", () => ({
         if (table === "share_notices") {
           return { maybeSingle: async () => state.notice };
         }
+        if (table === "owner_notices") {
+          return { maybeSingle: async () => state.ownerNotice };
+        }
         if (options?.head) {
           return Promise.resolve(table === "supplies" ? state.supplyCount : state.vehicleCount);
         }
@@ -74,6 +80,7 @@ beforeEach(() => {
   state.members = { data: [member("민수", "owner", true)], error: null };
   state.requests = { data: [], error: null };
   state.notice = { data: null, error: null };
+  state.ownerNotice = { data: null, error: null };
   state.supplyCount = { count: 3, error: null };
   state.vehicleCount = { count: 1, error: null };
 });
@@ -163,4 +170,11 @@ test("내보내졌다는 안내가 공유 화면에도 보인다 (sharing-leave 
   render(await SharePage());
 
   expect(screen.getByRole("status")).toHaveTextContent("채은님이 공유에서 내보냈습니다");
+});
+
+test("오너를 넘겨받았다는 안내가 공유 화면에도 보인다 (sharing-owner-transfer 인수 기준 7)", async () => {
+  state.ownerNotice = { data: { from_name: "채은" }, error: null };
+  render(await SharePage());
+
+  expect(screen.getByRole("status")).toHaveTextContent("채은님이 오너를 넘겼습니다");
 });
